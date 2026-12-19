@@ -451,7 +451,7 @@ def test_main_imprime_tabela_e_retorna_zero(capsys):
 def test_main_mostra_tipo_gramatura_e_maquina(capsys):
     main([])
     saida = capsys.readouterr().out
-    assert "couche_150: Couche 150g [tipo couche, gramatura 150 g/m2]" in saida
+    assert "couche_150: Couché 150g [tipo couche, gramatura 150 g/m2]" in saida
     assert "offset_90: Offset 90g [tipo offset, gramatura 90 g/m2]" in saida
     assert "hot_stamping: Hot stamping [maquina Hot stamping]" in saida
     assert "verniz_uv_localizado: Verniz UV localizado [maquina Envernizadora UV]" in saida
@@ -462,7 +462,7 @@ def test_main_plural_de_pecas_por_folha(capsys):
     saida = capsys.readouterr().out
     assert "cartaz_a3: Cartaz A3 (1 peca/folha)" in saida
     assert "folder_a4: Folder A4 (2 pecas/folha)" in saida
-    assert "cartao_visita: Cartao de visita (24 pecas/folha)" in saida
+    assert "cartao_visita: Cartão de visita (24 pecas/folha)" in saida
     assert "1 pecas/folha" not in saida
 
 
@@ -523,4 +523,4 @@ def test_termos_invalido_e_recusado(dados, gravar, valor):
 def test_main_mostra_termos(capsys):
     main([])
     saida = capsys.readouterr().out
-    assert "laminacao_fosca: Laminacao fosca [maquina Laminadora; termos: fosca]" in saida
+    assert "laminacao_fosca: Laminação fosca [maquina Laminadora; termos: fosca]" in saida

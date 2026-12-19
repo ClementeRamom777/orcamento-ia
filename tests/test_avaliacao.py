@@ -88,10 +88,69 @@ def test_comparar_sem_extracao_erra_todos_os_campos():
     assert [c["acertou"] for c in comp["campos"].values()] == [False, False]
 
 
-def test_frase_so_com_faltando_nao_tem_campo_avaliado():
-    comp = comparar({"faltando": [{"campo": "produto", "tipo": "fora_do_catalogo"}]}, {})
+def test_frase_so_com_faltando_avalia_so_o_faltando():
+    esperado = {"faltando": [{"campo": "produto", "tipo": "fora_do_catalogo"}]}
+    lacunas = {
+        "status": "incompleto",
+        "faltando": [{"campo": "produto", "tipo": "fora_do_catalogo", "origem": "camisas"}],
+    }
+    comp = comparar(esperado, {}, lacunas)
     assert comp["campos"] == {}
+    assert comp["status"] == NAO_AVALIADO
+    assert comp["faltando"]["acertou"] is True
     assert comp["acertou_tudo"] is True
+
+
+def _lacunas(status, *pares):
+    return {
+        "status": status,
+        "faltando": [{"campo": c, "tipo": t, "origem": None} for c, t in pares],
+    }
+
+
+def test_faltando_compara_como_conjunto_de_pares():
+    esperado = {
+        "status": "incompleto",
+        "faltando": [{"campo": "papel", "tipo": "ambiguo"}, {"campo": "cores", "tipo": "ausente"}],
+    }
+    # Ordem diferente e par repetido (dois acabamentos fora) nao contam.
+    obtido = _lacunas("incompleto", ("cores", "ausente"), ("papel", "ambiguo"), ("papel", "ambiguo"))
+    comp = comparar(esperado, {}, obtido)
+    assert comp["status"]["acertou"] and comp["faltando"]["acertou"]
+    assert comp["faltando"]["obtido"] == [["cores", "ausente"], ["papel", "ambiguo"]]
+
+
+@pytest.mark.parametrize(
+    "obtido",
+    [
+        _lacunas("incompleto", ("papel", "ausente")),  # tipo errado
+        _lacunas("incompleto", ("papel", "ambiguo"), ("cores", "ausente")),  # par a mais
+        _lacunas("incompleto"),  # par a menos
+    ],
+)
+def test_faltando_diferente_erra(obtido):
+    esperado = {"status": "incompleto", "faltando": [{"campo": "papel", "tipo": "ambiguo"}]}
+    comp = comparar(esperado, {}, obtido)
+    assert comp["faltando"]["acertou"] is False
+    assert comp["acertou_tudo"] is False
+
+
+def test_status_errado_derruba_a_frase():
+    esperado = {"status": "orcado", "faltando": []}
+    comp = comparar(esperado, {}, _lacunas("incompleto", ("cores", "ausente")))
+    assert comp["status"] == {"esperado": "orcado", "obtido": "incompleto", "acertou": False}
+    assert comp["acertou_tudo"] is False
+
+
+def test_faltando_vazio_esperado_e_obtido_acerta():
+    comp = comparar({"status": "orcado", "faltando": []}, {}, _lacunas("orcado"))
+    assert comp["acertou_tudo"] is True
+
+
+def test_sem_lacunas_por_erro_status_e_faltando_erram():
+    comp = comparar({"status": "orcado", "faltando": []}, None, None)
+    assert comp["status"]["acertou"] is False
+    assert comp["faltando"]["acertou"] is False
 
 
 # ---------------------------------------------------------------- avaliar
@@ -133,10 +192,11 @@ def test_avaliar_monta_placar_pausa_e_registra_erro():
     assert pausas == [PAUSA_S, PAUSA_S]
     p = relatorio["placar"]
     assert p["frases"] == 3
-    assert p["frases_com_extraido_todo_certo"] == 1
+    assert p["frases_todas_certas"] == 1
     assert (p["campos_certos"], p["campos_avaliados"]) == (2, 4)
     assert p["frases_com_erro"] == 1
-    assert p["status"] == NAO_AVALIADO
+    # Nenhuma dessas frases traz status ou faltando no esperado.
+    assert (p["status_avaliados"], p["faltando_avaliados"]) == (0, 0)
     erro = relatorio["frases"][2]
     assert "[falso] simulado" in erro["erro"]
     assert erro["comparacao"]["acertou_tudo"] is False
@@ -150,6 +210,38 @@ def test_avaliar_sem_dormir_usa_time_sleep_da_hora_da_chamada(monkeypatch):
     frases = [{"id": i, "texto": "x", "esperado": {}} for i in (1, 2)]
     avaliar(frases, TABELA, ClienteFalso([_resposta()], repetir=True))
     assert pausas == [PAUSA_S]
+
+
+def test_avaliar_classifica_e_mede_status_e_faltando():
+    frases = [
+        {
+            "id": 3,
+            "texto": "Boa tarde, quero 5 cartazes em couchê.",
+            "esperado": {
+                "status": "incompleto",
+                "extraido": {"produto": "cartaz_a3", "tiragem": 5},
+                "faltando": [
+                    {"campo": "papel", "tipo": "ambiguo"},
+                    {"campo": "cores", "tipo": "ausente"},
+                ],
+            },
+        }
+    ]
+    resposta = _resposta(
+        produto={"valor": "cartaz_a3", "origem": "cartazes"},
+        tiragem={"valor": 5, "origem": "5 cartazes"},
+        papel={"valor": None, "tipo": "couche", "origem": "couchê"},
+    )
+    relatorio = avaliar(frases, TABELA, ClienteFalso([resposta]), dormir=lambda s: None)
+    frase = relatorio["frases"][0]
+    assert frase["comparacao"]["acertou_tudo"] is True
+    assert frase["lacunas"]["pergunta"].splitlines()[:2] == [
+        "Para fazer o orçamento, preciso saber:",
+        "Entendi 'couchê'. Qual: Couché 150g ou Couché 250g?",
+    ]
+    p = relatorio["placar"]
+    assert (p["status_certos"], p["status_avaliados"]) == (1, 1)
+    assert (p["faltando_certos"], p["faltando_avaliados"]) == (1, 1)
 
 
 def test_avaliar_registra_descartes():

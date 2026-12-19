@@ -1,9 +1,8 @@
-"""Avaliacao do extrator com as frases de avaliacao/frases.yaml.
+"""Avaliacao do extrator e da classificacao com as frases de avaliacao/frases.yaml.
 
 Uso: python -m avaliacao.rodar [--modelo NOME] [--tabela caminho] [--frases caminho] [--saida pasta]
 
-Bloco 3: o placar mede so `extraido`. `status` e `faltando` dependem da classificacao
-do Bloco 4 e aparecem como "nao avaliado".
+Mede `extraido`, `status` e `faltando` pelas regras do topo do frases.yaml.
 Grava um JSON por execucao em avaliacao/resultados/ e imprime o resumo.
 """
 
@@ -19,6 +18,7 @@ import yaml
 
 from ia.cliente import ClienteLLM, ErroLLM, criar_cliente
 from ia.extracao import extrair
+from nucleo.lacunas import classificar
 from nucleo.modelos import Especificacao
 from nucleo.tabela import CAMINHO_PADRAO, ErroTabela, Tabela, carregar_tabela
 
@@ -72,8 +72,14 @@ def resumir(e: Especificacao) -> dict:
     }
 
 
-def comparar(esperado: dict, obtido: dict | None) -> dict:
-    """Compara so os campos listados em esperado.extraido (regra do topo do frases.yaml)."""
+def _pares(faltando: list[dict]) -> list[list[str]]:
+    return [list(p) for p in sorted({(f["campo"], f["tipo"]) for f in faltando})]
+
+
+def comparar(esperado: dict, obtido: dict | None, lacunas: dict | None = None) -> dict:
+    """Regras do topo do frases.yaml: campos listados em extraido com o valor exato,
+    status igual e faltando como conjunto de pares (campo, tipo).
+    O que o esperado nao traz fica como "nao avaliado"."""
     campos = {}
     for campo, valor_esperado in (esperado.get("extraido") or {}).items():
         valor_obtido = None if obtido is None else obtido[campo]
@@ -82,11 +88,33 @@ def comparar(esperado: dict, obtido: dict | None) -> dict:
         else:
             acertou = valor_obtido == valor_esperado
         campos[campo] = {"esperado": valor_esperado, "obtido": valor_obtido, "acertou": acertou}
+
+    status = NAO_AVALIADO
+    if "status" in esperado:
+        obtido_status = None if lacunas is None else lacunas["status"]
+        status = {
+            "esperado": esperado["status"],
+            "obtido": obtido_status,
+            "acertou": obtido_status == esperado["status"],
+        }
+
+    faltando = NAO_AVALIADO
+    if "faltando" in esperado:
+        esperado_pares = _pares(esperado["faltando"] or [])
+        obtido_pares = None if lacunas is None else _pares(lacunas["faltando"])
+        faltando = {
+            "esperado": esperado_pares,
+            "obtido": obtido_pares,
+            "acertou": obtido_pares == esperado_pares,
+        }
+
+    avaliados = [c["acertou"] for c in campos.values()]
+    avaliados += [x["acertou"] for x in (status, faltando) if x != NAO_AVALIADO]
     return {
         "campos": campos,
-        "acertou_tudo": all(c["acertou"] for c in campos.values()),
-        "status": NAO_AVALIADO,
-        "faltando": NAO_AVALIADO,
+        "status": status,
+        "faltando": faltando,
+        "acertou_tudo": all(avaliados),
     }
 
 
@@ -108,18 +136,31 @@ def avaliar(
         try:
             r = extrair(frase["texto"], tabela, cliente)
         except ErroLLM as erro:
-            registro.update(erro=str(erro), resposta_bruta=None, descartes=[], extraido=None)
+            registro.update(
+                erro=str(erro), resposta_bruta=None, descartes=[], extraido=None, lacunas=None
+            )
         else:
+            lacunas = classificar(r.especificacao, r.descartes, tabela)
             registro.update(
                 erro=None,
                 resposta_bruta=r.resposta_bruta,
                 especificacao=r.especificacao.model_dump(),
                 descartes=[d.model_dump(mode="json") for d in r.descartes],
                 extraido=resumir(r.especificacao),
+                lacunas=lacunas.model_dump(mode="json"),
             )
-        registro["comparacao"] = comparar(frase["esperado"], registro["extraido"])
+        registro["comparacao"] = comparar(
+            frase["esperado"], registro["extraido"], registro["lacunas"]
+        )
         resultados.append(registro)
 
+    def _contar(chave):
+        avaliados = [r["comparacao"][chave] for r in resultados]
+        avaliados = [a for a in avaliados if a != NAO_AVALIADO]
+        return sum(a["acertou"] for a in avaliados), len(avaliados)
+
+    status_certos, status_total = _contar("status")
+    faltando_certos, faltando_total = _contar("faltando")
     campos_total = sum(len(r["comparacao"]["campos"]) for r in resultados)
     campos_certos = sum(
         c["acertou"] for r in resultados for c in r["comparacao"]["campos"].values()
@@ -127,14 +168,14 @@ def avaliar(
     return {
         "placar": {
             "frases": len(resultados),
-            "frases_com_extraido_todo_certo": sum(
-                r["comparacao"]["acertou_tudo"] for r in resultados
-            ),
+            "frases_todas_certas": sum(r["comparacao"]["acertou_tudo"] for r in resultados),
             "campos_avaliados": campos_total,
             "campos_certos": campos_certos,
+            "status_avaliados": status_total,
+            "status_certos": status_certos,
+            "faltando_avaliados": faltando_total,
+            "faltando_certos": faltando_certos,
             "frases_com_erro": sum(r["erro"] is not None for r in resultados),
-            "status": NAO_AVALIADO,
-            "faltando": NAO_AVALIADO,
         },
         "frases": resultados,
     }
@@ -151,15 +192,29 @@ def _imprimir(relatorio: dict) -> None:
         for campo, c in comp["campos"].items():
             sinal = "ok" if c["acertou"] else "XX"
             print(f"    {sinal} {campo}: esperado {c['esperado']!r}, obtido {c['obtido']!r}")
+        for chave in ("status", "faltando"):
+            c = comp[chave]
+            if c == NAO_AVALIADO:
+                print(f"    -- {chave}: {NAO_AVALIADO}")
+                continue
+            sinal = "ok" if c["acertou"] else "XX"
+            print(f"    {sinal} {chave}: esperado {c['esperado']!r}, obtido {c['obtido']!r}")
         for d in r["descartes"]:
-            print(f"    descarte: {d['campo']} {d['motivo']} (modelo: {d['valor_modelo']!r}, origem {d['origem']!r})")
+            print(
+                f"    descarte: {d['campo']} {d['motivo']} "
+                f"(modelo: {d['valor_modelo']!r}, origem {d['origem']!r})"
+            )
+        if r["lacunas"] and r["lacunas"]["pergunta"]:
+            for linha in r["lacunas"]["pergunta"].splitlines():
+                print(f"    pergunta> {linha}")
     p = relatorio["placar"]
     print(
-        f"\nPlacar: {p['frases_com_extraido_todo_certo']}/{p['frases']} frases com extraido "
-        f"todo certo; {p['campos_certos']}/{p['campos_avaliados']} campos certos; "
+        f"\nPlacar: {p['frases_todas_certas']}/{p['frases']} frases todas certas; "
+        f"extraido {p['campos_certos']}/{p['campos_avaliados']} campos; "
+        f"status {p['status_certos']}/{p['status_avaliados']}; "
+        f"faltando {p['faltando_certos']}/{p['faltando_avaliados']}; "
         f"{p['frases_com_erro']} frase(s) com erro."
     )
-    print("status e faltando: nao avaliado (Bloco 4).")
 
 
 def main(argv: list[str]) -> int:

@@ -338,7 +338,7 @@ def test_prompt_lista_o_que_vem_da_tabela():
         assert f"- {chave}:" in prompt
     assert "Tipos de papel: couche, offset" in prompt
     assert "tipo couche, gramatura 150" in prompt
-    assert "laminacao_fosca: Laminacao fosca; so se o cliente escrever: fosca" in prompt
+    assert "laminacao_fosca: Laminação fosca; so se o cliente escrever: fosca" in prompt
     assert f"maximo {TABELA.impressao.cores_max_por_lado} por lado" in prompt
     assert '"colorido" sozinho: valor null' in prompt
 

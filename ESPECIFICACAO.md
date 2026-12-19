@@ -170,7 +170,7 @@ Cada campo tem o valor e o trecho literal de origem.
 {
   "status": "incompleto",
   "faltando": [ { "campo": "papel", "tipo": "ambiguo", "origem": "couche" } ],
-  "pergunta": "Entendi 'couche'. Qual gramatura: 150g ou 250g?",
+  "pergunta": "Entendi 'couche'. Qual: Couché 150g ou Couché 250g?",
   "texto_acumulado": "preciso de 5 mil folders A4 em couche, 4x4, com dobra",
   "extraido": { "...": "..." }
 }
@@ -200,12 +200,12 @@ versao: "2026.11"
 
 produtos:
   folder_a4:     { nome: "Folder A4",        pecas_por_folha: 2 }
-  cartao_visita: { nome: "Cartao de visita", pecas_por_folha: 24 }
+  cartao_visita: { nome: "Cartão de visita", pecas_por_folha: 24 }
   cartaz_a3:     { nome: "Cartaz A3",        pecas_por_folha: 1 }
 
 papeis:
-  couche_150: { nome: "Couche 150g", tipo: "couche", gramatura: 150, preco_folha: 0.42 }
-  couche_250: { nome: "Couche 250g", tipo: "couche", gramatura: 250, preco_folha: 0.68 }
+  couche_150: { nome: "Couché 150g", tipo: "couche", gramatura: 150, preco_folha: 0.42 }
+  couche_250: { nome: "Couché 250g", tipo: "couche", gramatura: 250, preco_folha: 0.68 }
   offset_90:  { nome: "Offset 90g",  tipo: "offset", gramatura: 90,  preco_folha: 0.28 }
 
 impressao:
@@ -216,7 +216,7 @@ impressao:
 acabamentos:
   corte_refile:         { nome: "Corte e refile",       maquina: "Guilhotina",          preco_folha: 0.020, custo_fixo: 25.00 }
   dobra:                { nome: "Dobra",                maquina: "Dobradeira",          preco_folha: 0.045, custo_fixo: 35.00 }
-  laminacao_fosca:      { nome: "Laminacao fosca",      maquina: "Laminadora",          preco_folha: 0.380, custo_fixo: 50.00, termos: ["fosca"] }
+  laminacao_fosca:      { nome: "Laminação fosca",      maquina: "Laminadora",          preco_folha: 0.380, custo_fixo: 50.00, termos: ["fosca"] }
   verniz_uv_localizado: { nome: "Verniz UV localizado", maquina: "Envernizadora UV",    preco_folha: 0.150, custo_fixo: 90.00 }
   hot_stamping:         { nome: "Hot stamping",         maquina: "Hot stamping",        preco_folha: 0.220, custo_fixo: 120.00 }
   furo:                 { nome: "Furo",                 maquina: "Furadeira",           preco_folha: 0.010, custo_fixo: 20.00 }
@@ -237,6 +237,8 @@ llm:
 > **`termos`** é opcional: lista de palavras que precisam aparecer no texto do cliente para o item ser escolhido. Serve para itens que têm "parentes" fora da tabela, como laminação brilho.
 >
 > **Complementos** (verniz, hot stamping, furo) entram como acabamentos: são só linhas a mais na tabela, sem mudar código. O campo `maquina` aparece na memória de cálculo.
+>
+> **`nome` é o texto que o cliente lê**, então leva acento ("Couché 150g", "Cartão de visita"). As chaves (`couche_150`) continuam sem acento: são identificadores do código.
 >
 > **Todos os preços são fictícios.**
 
