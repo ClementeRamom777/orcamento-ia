@@ -3,7 +3,7 @@
 **Autor da especificação:** Ramom Clemente
 **Stack:** Python 3.14 · FastAPI · Pydantic · n8n · API de LLM (Gemini, Claude ou OpenAI)
 **Repositório:** `orcamento-ia`
-**Data:** dezembro de 2026 · **versão 4 da especificação**
+**Data:** dezembro de 2026 · **versão 5 da especificação**
 
 ---
 
@@ -67,18 +67,47 @@ A saída do modelo é obrigada a caber num esquema Pydantic: produto, papel e ac
 
 E existe uma segunda validação, contra o próprio texto: **o trecho de origem de cada campo precisa aparecer literalmente no texto do cliente.** Se o modelo devolver uma origem que não está lá, ele inventou — e o campo é tratado como não extraído.
 
+A origem literal não basta. O modelo pode copiar "laminação brilho" do texto e mesmo assim escolher `laminacao_fosca`. Por isso existe uma terceira checagem, também determinística: **o trecho de origem precisa conter o que diferencia a opção escolhida das parecidas.**
+
+- **Papel exato exige a gramatura no texto.** Se o modelo escolheu `couche_150`, o número 150 precisa aparecer na origem. Se não aparecer, o papel vira ambíguo.
+- **Item com `termos` na tabela exige esses termos na origem.** `laminacao_fosca` tem `termos: ["fosca"]`. "Laminação brilho" não contém "fosca", então o mapeamento é recusado e o pedido vira *fora do catálogo*.
+
+A comparação ignora acento e maiúsculas.
+
 **Por quê:** o modelo é bom em parecer certo. O esquema separa "parece uma especificação" de "é uma especificação", e a checagem de origem separa "o cliente disse" de "o modelo achou".
 
 **Alternativa descartada:** confiar no JSON que o modelo devolve. Ele quase sempre acerta — e "quase sempre" é o que produz o erro que ninguém entende seis meses depois.
 
 ### Decisão 3 — Lacuna e ambiguidade viram pergunta, não suposição
 
-Dois casos, a mesma resposta:
+Três casos, a mesma atitude: **perguntar, nunca supor.**
 
 - **Ausente:** o cliente não mencionou o papel. → *"Qual papel? Temos couché 150g, couché 250g ou offset 90g."*
-- **Ambíguo:** o cliente disse "couché" e a tabela tem dois. → *"Entendi 'couché'. Qual gramatura: 150g ou 250g?"*
+- **Ambíguo:** o cliente disse "couché", ou "papel brilhante", e a tabela tem dois couchés. → *"Entendi 'papel brilhante'. Qual: couché 150g ou couché 250g?"*
+- **Fora do catálogo:** o cliente pediu algo que a tabela não tem. → *"Não trabalhamos com 'camisas estampadas'. Fazemos folder A4, cartão de visita e cartaz A3."*
 
-A regra que distingue os dois é simples: **valor nulo sem origem é ausente; valor nulo com origem é ambíguo.** No segundo caso, a pergunta cita o que o cliente escreveu.
+A regra que distingue os três:
+
+| O modelo devolveu | Caso |
+|---|---|
+| valor nulo, sem origem | **ausente** |
+| valor nulo, com origem e com um `tipo` que existe na tabela | **ambíguo**: as opções são os itens daquele tipo |
+| valor nulo, com origem e sem tipo reconhecido | **fora do catálogo** |
+| cores sem valor, com origem (ex.: "colorido") | **ambíguo**: opções 4x0 ou 4x4 |
+
+O campo `tipo` existe porque o cliente nem sempre usa a palavra da tabela. "Papel brilhante" não contém "couche", mas o modelo reconhece o tipo e devolve `tipo: "couche"`. As opções saem da tabela, nunca do modelo.
+
+**Produto fora do catálogo encerra a pergunta:** a resposta só informa que o produto não existe e lista os disponíveis. Não adianta perguntar papel de uma camisa.
+
+**Cores** seguem a convenção da gráfica:
+
+| O cliente escreveu | Cores |
+|---|---|
+| "4x4", "4x0", "4x1", "1x0" | o que está escrito: frente x verso |
+| "frente e verso colorido", "colorido dos dois lados" | 4x4 |
+| "só frente colorido", "colorido só na frente" | 4x0 |
+| "preto e branco" | 1x0; "frente e verso preto e branco": 1x1 |
+| **"colorido", sozinho** | **ambíguo** → *"Colorido só na frente (4x0) ou frente e verso (4x4)?"* |
 
 A detecção é determinística — o esquema sabe o que é obrigatório. A pergunta é montada por template, com as opções vindas da tabela. Não gasta outra chamada de LLM.
 
@@ -124,13 +153,15 @@ Cada campo tem o valor e o trecho literal de origem.
 {
   "produto":     { "valor": "folder_a4", "origem": "folders A4" },
   "tiragem":     { "valor": 5000,        "origem": "5 mil" },
-  "papel":       { "valor": null,        "origem": "couche" },
+  "papel":       { "valor": null,        "tipo": "couche", "origem": "couche" },
   "cores":       { "valor": { "frente": 4, "verso": 4 }, "origem": "4x4" },
   "acabamentos": [ { "valor": "dobra",   "origem": "com dobra" } ]
 }
 ```
 
-> Repare no `papel`: o modelo achou o trecho, mas "couche" corresponde a dois papéis da tabela. Valor nulo com origem preenchida é **ambíguo** — e é exatamente o caso que vira pergunta citando o que o cliente escreveu.
+> Repare no `papel`: o modelo achou o trecho e reconheceu o tipo, mas o tipo `couche` tem dois papéis na tabela. Valor nulo com origem e tipo é **ambíguo**, e é o caso que vira pergunta citando o que o cliente escreveu.
+>
+> O campo `tipo` só existe para o papel. Para produto e acabamento, valor nulo com origem é sempre **fora do catálogo**.
 
 ### 4.3 Resposta da API — dois formatos
 
@@ -144,6 +175,8 @@ Cada campo tem o valor e o trecho literal de origem.
   "extraido": { "...": "..." }
 }
 ```
+
+O `tipo` de cada item em `faltando` é `ausente`, `ambiguo` ou `fora_do_catalogo`.
 
 **Completo:**
 ```json
@@ -183,7 +216,7 @@ impressao:
 acabamentos:
   corte_refile:         { nome: "Corte e refile",       maquina: "Guilhotina",          preco_folha: 0.020, custo_fixo: 25.00 }
   dobra:                { nome: "Dobra",                maquina: "Dobradeira",          preco_folha: 0.045, custo_fixo: 35.00 }
-  laminacao_fosca:      { nome: "Laminacao fosca",      maquina: "Laminadora",          preco_folha: 0.380, custo_fixo: 50.00 }
+  laminacao_fosca:      { nome: "Laminacao fosca",      maquina: "Laminadora",          preco_folha: 0.380, custo_fixo: 50.00, termos: ["fosca"] }
   verniz_uv_localizado: { nome: "Verniz UV localizado", maquina: "Envernizadora UV",    preco_folha: 0.150, custo_fixo: 90.00 }
   hot_stamping:         { nome: "Hot stamping",         maquina: "Hot stamping",        preco_folha: 0.220, custo_fixo: 120.00 }
   furo:                 { nome: "Furo",                 maquina: "Furadeira",           preco_folha: 0.010, custo_fixo: 20.00 }
@@ -196,10 +229,12 @@ obrigatorios: ["produto", "tiragem", "papel", "cores"]
 
 llm:
   fornecedor: "gemini"       # gemini | claude | openai | falso
-  modelo: "CONFERIR"         # nome atual do modelo na documentacao do fornecedor
+  modelo: "gemini-3.5-flash-lite"   # cota gratuita: 15 por minuto, 500 por dia (dez/2026)
 ```
 
 > **`tipo` e `gramatura` usam o vocabulário da gráfica.** Quando o cliente diz "couché", o sistema procura os papéis do tipo `couche` e pergunta a gramatura usando o campo `gramatura`, que é número. Ele nunca tira o número de dentro do texto `"Couche 150g"`: número é número, nunca texto formatado.
+>
+> **`termos`** é opcional: lista de palavras que precisam aparecer no texto do cliente para o item ser escolhido. Serve para itens que têm "parentes" fora da tabela, como laminação brilho.
 >
 > **Complementos** (verniz, hot stamping, furo) entram como acabamentos: são só linhas a mais na tabela, sem mudar código. O campo `maquina` aparece na memória de cálculo.
 >
@@ -327,15 +362,15 @@ orcamento-ia/
 
 ### Bloco 3 — Extração estruturada
 
-`ia/extracao.py`. O prompt, o esquema e as duas validações — esquema e origem literal. O modelo recebe a lista de produtos, papéis e acabamentos válidos **vinda da tabela**; não inventa chave.
+`ia/extracao.py`. O prompt, o esquema e as três validações: esquema, origem literal e checagem de sentido (gramatura e `termos`). O modelo recebe a lista de produtos, papéis, tipos de papel e acabamentos válidos **vinda da tabela**, e a convenção de cores da Decisão 3; não inventa chave. O carregador da tabela (Bloco 1) passa a aceitar o campo opcional `termos`.
 
-*Aceite:* testes com o cliente falso cobrindo: origem que não está no texto vira campo não extraído; papel inexistente é rejeitado; cores acima do máximo são rejeitadas. E a avaliação com as dez frases rodando no Gemini, com o placar registrado.
+*Aceite:* testes com o cliente falso cobrindo: origem que não está no texto vira campo não extraído; papel inexistente é rejeitado; cores acima do máximo são rejeitadas; `couche_150` sem "150" na origem vira ambíguo; "laminação brilho" mapeada para `laminacao_fosca` é recusada. E a avaliação com as dez frases de `avaliacao/frases.yaml` rodando no Gemini, com o placar registrado.
 
 ### Bloco 4 — Lacuna e ambiguidade viram pergunta
 
-`nucleo/lacunas.py`. Distingue ausente de ambíguo, monta a pergunta por template com opções vindas da tabela. Determinístico, sem chamada de LLM.
+`nucleo/lacunas.py`. Distingue ausente, ambíguo e fora do catálogo, e monta a pergunta por template com opções vindas da tabela. Determinístico, sem chamada de LLM.
 
-*Aceite:* texto sem papel produz pergunta listando os três papéis. Texto com "couché" produz pergunta citando "couché" e oferecendo só os dois couchés. Texto completo não produz pergunta. Dois campos faltando produzem uma pergunta que cobre os dois.
+*Aceite:* texto sem papel produz pergunta listando os três papéis. Texto com "couché" ou "papel brilhante" produz pergunta citando o que o cliente escreveu e oferecendo só os dois couchés. "Colorido" sozinho produz a pergunta de 4x0 ou 4x4. Produto fora do catálogo produz só a mensagem de produto indisponível. Acabamento fora do catálogo é informado junto com as outras perguntas. Texto completo não produz pergunta. Dois campos faltando produzem uma pergunta que cobre os dois.
 
 ### Bloco 5 — Motor de cálculo e memória
 

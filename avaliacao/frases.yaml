@@ -1,0 +1,133 @@
+# Frases de avaliacao do extrator.
+#
+# Escritas por Ramom, do jeito que clientes mandavam pedido de orcamento na grafica
+# (WhatsApp e e-mail): com erro de digitacao, sem pontuacao, com a informacao faltando.
+# Os erros de digitacao sao de proposito. Nao corrija.
+#
+# As frases 1 e 2 ganharam as cores depois de escritas ("colorido frente e verso" e
+# "4x0"), para a avaliacao ter pedidos que chegam ate o preco.
+#
+# Como a avaliacao compara:
+# - os campos listados em `extraido` precisam vir com exatamente esse valor;
+# - `faltando` e comparado como conjunto de pares (campo, tipo);
+# - campo que nao aparece em `extraido` nem em `faltando` nao e avaliado.
+#
+# tipo em faltando: ausente | ambiguo | fora_do_catalogo
+
+frases:
+  - id: 1
+    texto: "Bom dia, quanto ficaria 500 folders A4,couchê 150, colorido frente e verso?"
+    esperado:
+      status: orcado
+      extraido:
+        produto: folder_a4
+        tiragem: 500
+        papel: couche_150
+        cores: { frente: 4, verso: 4 }
+        acabamentos: []
+      faltando: []
+
+  - id: 2
+    texto: "Boa noite quero 900 cartões de visita em couché 150, 4x0."
+    esperado:
+      status: orcado
+      extraido:
+        produto: cartao_visita
+        tiragem: 900
+        papel: couche_150
+        cores: { frente: 4, verso: 0 }
+        acabamentos: []
+      faltando: []
+
+  - id: 3
+    texto: "Boa tarde, quero 5 cartazes em couchê."
+    # "cartazes" vira cartaz_a3 porque e o unico cartaz da tabela.
+    esperado:
+      status: incompleto
+      extraido:
+        produto: cartaz_a3
+        tiragem: 5
+      faltando:
+        - { campo: papel, tipo: ambiguo }
+        - { campo: cores, tipo: ausente }
+
+  - id: 4
+    texto: "Bom dia, somos da Escola de ensino fundamental, queremos 50 folders A4 em papel brilhante."
+    # "papel brilhante" nao contem a palavra couche: o modelo precisa devolver tipo couche.
+    esperado:
+      status: incompleto
+      extraido:
+        produto: folder_a4
+        tiragem: 50
+      faltando:
+        - { campo: papel, tipo: ambiguo }
+        - { campo: cores, tipo: ausente }
+
+  - id: 5
+    texto: "Boa tarde, vamos querer 50 folders pra amanhã!"
+    # O prazo ("pra amanha") esta fora do escopo e e ignorado.
+    esperado:
+      status: incompleto
+      extraido:
+        produto: folder_a4
+        tiragem: 50
+      faltando:
+        - { campo: papel, tipo: ausente }
+        - { campo: cores, tipo: ausente }
+
+  - id: 6
+    texto: "Olá quanto fica os cartões de visita?"
+    esperado:
+      status: incompleto
+      extraido:
+        produto: cartao_visita
+      faltando:
+        - { campo: tiragem, tipo: ausente }
+        - { campo: papel, tipo: ausente }
+        - { campo: cores, tipo: ausente }
+
+  - id: 7
+    texto: "OLar qaunto fica os folders?"
+    esperado:
+      status: incompleto
+      extraido:
+        produto: folder_a4
+      faltando:
+        - { campo: tiragem, tipo: ausente }
+        - { campo: papel, tipo: ausente }
+        - { campo: cores, tipo: ausente }
+
+  - id: 8
+    texto: "Olá vamos querer 50 camisas estampadas, quanto fica?"
+    # Produto fora do catalogo encerra a pergunta: so ele e informado.
+    esperado:
+      status: incompleto
+      faltando:
+        - { campo: produto, tipo: fora_do_catalogo }
+
+  - id: 9
+    texto: "Boa tarde, vamos querer um folder A4, com dobra e laminação brilho."
+    # "um folder" e artigo, nao quantidade: a tiragem continua ausente.
+    # "laminacao brilho" nao pode virar laminacao_fosca.
+    esperado:
+      status: incompleto
+      extraido:
+        produto: folder_a4
+        acabamentos: [dobra]
+      faltando:
+        - { campo: tiragem, tipo: ausente }
+        - { campo: papel, tipo: ausente }
+        - { campo: cores, tipo: ausente }
+        - { campo: acabamentos, tipo: fora_do_catalogo }
+
+  - id: 10
+    texto: "Bom dia, espero que estejam bem! Estou precisando da ajuda de vocês urgente, se trata de um evento com muitas pessoas, e com produtos de alta qualidade e valor, quanto ficaria 50 cartazes A3 no Offset 90, com hot stamping?"
+    esperado:
+      status: incompleto
+      extraido:
+        produto: cartaz_a3
+        tiragem: 50
+        papel: offset_90
+        acabamentos: [hot_stamping]
+      faltando:
+        - { campo: cores, tipo: ausente }
