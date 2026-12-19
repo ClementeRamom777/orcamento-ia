@@ -281,7 +281,11 @@ def test_main_grava_json_com_modelo_trocado(tmp_path, monkeypatch, capsys):
     assert relatorio["placar"]["frases"] == 10
     # A resposta fixa do cliente falso nao e JSON: toda frase registra o erro e segue.
     assert relatorio["placar"]["frases_com_erro"] == 10
-    assert "Placar:" in capsys.readouterr().out
+    # Frases 1 e 2 trazem preco: avaliadas, e erradas porque a chamada falhou.
+    assert (relatorio["placar"]["preco_certos"], relatorio["placar"]["preco_avaliados"]) == (0, 2)
+    saida = capsys.readouterr().out
+    assert "Placar:" in saida
+    assert "preco 0/2" in saida
 
 
 def test_main_nao_altera_a_tabela(tmp_path, monkeypatch):
@@ -296,3 +300,117 @@ def test_main_frases_invalidas_sai_com_dois(tmp_path, capsys):
     frases = tmp_path / "f.yaml"
     frases.write_text("frases: []\n", encoding="utf-8")
     assert main(["--tabela", str(_tabela_falso(tmp_path)), "--frases", str(frases)]) == 2
+
+
+# ---------------------------------------------------------------- preco
+
+
+from decimal import Decimal as D  # noqa: E402
+
+
+def test_frases_reais_trazem_preco_em_texto_nas_frases_1_e_2():
+    precos = {f["id"]: f["esperado"].get("preco") for f in carregar_frases()}
+    assert precos[1] == "1128.19"
+    assert precos[2] == "507.51"
+    assert all(precos[i] is None for i in range(3, 11))
+
+
+@pytest.mark.parametrize(
+    "valor, trecho",
+    [("1128.19", "texto entre aspas"), ('"abc"', "nao e numero"), ('".inf"', "nao e numero")],
+    ids=["numero-sem-aspas", "texto-nao-numerico", "infinito"],
+)
+def test_preco_esperado_invalido_e_recusado(tmp_path, valor, trecho):
+    arquivo = tmp_path / "f.yaml"
+    arquivo.write_text(
+        f"frases:\n  - id: 7\n    texto: x\n    esperado: {{preco: {valor}}}\n", encoding="utf-8"
+    )
+    with pytest.raises(ErroFrases, match=trecho) as info:
+        carregar_frases(arquivo)
+    assert "frase 7" in str(info.value)
+
+
+@pytest.mark.parametrize(
+    "obtido, acertou",
+    [(D("1128.19"), True), (D("1128.190"), True), (D("1128.18"), False), (None, False)],
+)
+def test_comparar_preco_como_decimal(obtido, acertou):
+    comp = comparar({"preco": "1128.19"}, {}, None, obtido)
+    assert comp["preco"]["acertou"] is acertou
+    assert comp["preco"]["esperado"] == "1128.19"
+    assert comp["acertou_tudo"] is acertou
+
+
+def test_comparar_sem_preco_esperado_nao_avalia():
+    assert comparar({}, {}, None, D("1"))["preco"] == NAO_AVALIADO
+
+
+_FRASE1 = {
+    "id": 1,
+    "texto": "Bom dia, quanto ficaria 500 folders A4,couchê 150, colorido frente e verso?",
+    "esperado": {
+        "status": "orcado",
+        "extraido": {"produto": "folder_a4", "tiragem": 500},
+        "faltando": [],
+        "preco": "1128.19",
+    },
+}
+_RESPOSTA_FRASE1 = _resposta(
+    produto={"valor": "folder_a4", "origem": "folders A4"},
+    tiragem={"valor": 500, "origem": "500"},
+    papel={"valor": "couche_150", "tipo": "couche", "origem": "couchê 150"},
+    cores={"valor": {"frente": 4, "verso": 4}, "origem": "colorido frente e verso"},
+)
+
+
+def test_avaliar_frase_orcada_calcula_e_compara_o_preco():
+    relatorio = avaliar([_FRASE1], TABELA, ClienteFalso([_RESPOSTA_FRASE1]), dormir=lambda s: None)
+    frase = relatorio["frases"][0]
+    assert frase["comparacao"]["preco"] == {"esperado": "1128.19", "obtido": "1128.19", "acertou": True}
+    assert frase["comparacao"]["acertou_tudo"] is True
+    orc = frase["orcamento"]
+    assert orc["preco"] == "1128.19"
+    assert orc["preco_unitario"] == "2.2564"
+    assert orc["custos"] == {"papel": "105.00", "impressao": "689.50", "acabamento": "0.00"}
+    assert any("794.500 × 1.42 = 1128.19000" in l for l in orc["memoria"])
+    assert frase["erro_calculo"] is None
+    p = relatorio["placar"]
+    assert (p["preco_certos"], p["preco_avaliados"]) == (1, 1)
+    json.dumps(relatorio)  # valores do orcamento sao texto, nao Decimal
+
+
+def test_avaliar_preco_errado_derruba_a_frase():
+    frase = {**_FRASE1, "esperado": {**_FRASE1["esperado"], "preco": "1000.00"}}
+    relatorio = avaliar([frase], TABELA, ClienteFalso([_RESPOSTA_FRASE1]), dormir=lambda s: None)
+    comp = relatorio["frases"][0]["comparacao"]
+    assert comp["preco"]["acertou"] is False
+    assert comp["acertou_tudo"] is False
+    assert relatorio["placar"]["preco_certos"] == 0
+
+
+def test_avaliar_frase_incompleta_com_preco_esperado_nao_calcula():
+    resposta = _resposta(produto={"valor": "folder_a4", "origem": "folders A4"})
+    relatorio = avaliar([_FRASE1], TABELA, ClienteFalso([resposta]), dormir=lambda s: None)
+    frase = relatorio["frases"][0]
+    assert frase["lacunas"]["status"] == "incompleto"
+    assert frase["orcamento"] is None
+    assert frase["comparacao"]["preco"]["obtido"] is None
+    assert frase["comparacao"]["preco"]["acertou"] is False
+
+
+def test_avaliar_orcado_sem_preco_esperado_nao_calcula():
+    frase = {**_FRASE1, "esperado": {k: v for k, v in _FRASE1["esperado"].items() if k != "preco"}}
+    relatorio = avaliar([frase], TABELA, ClienteFalso([_RESPOSTA_FRASE1]), dormir=lambda s: None)
+    assert relatorio["frases"][0]["orcamento"] is None
+    assert relatorio["frases"][0]["comparacao"]["preco"] == NAO_AVALIADO
+    assert relatorio["placar"]["preco_avaliados"] == 0
+
+
+def test_avaliar_frase_com_erro_de_chamada_erra_o_preco():
+    relatorio = avaliar(
+        [_FRASE1], TABELA, ClienteFalso([ErroLimite("falso", "simulado")]), dormir=lambda s: None
+    )
+    frase = relatorio["frases"][0]
+    assert frase["orcamento"] is None
+    assert frase["comparacao"]["preco"]["acertou"] is False
+    assert relatorio["placar"]["preco_avaliados"] == 1

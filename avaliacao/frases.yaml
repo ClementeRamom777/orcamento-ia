@@ -13,6 +13,9 @@
 # - campo que nao aparece em `extraido` nem em `faltando` nao e avaliado.
 #
 # tipo em faltando: ausente | ambiguo | fora_do_catalogo
+#
+# `preco` (opcional, so em pedidos orcados) e o preco total esperado, em texto para nao
+# virar float, conferido a mao na calculadora pela formula da secao 5 da especificacao.
 
 frases:
   - id: 1
@@ -26,6 +29,7 @@ frases:
         cores: { frente: 4, verso: 4 }
         acabamentos: []
       faltando: []
+      preco: "1128.19"   # 250 folhas; 105.00 + 689.50 = 794.50; x 1.42
 
   - id: 2
     texto: "Boa noite quero 900 cartões de visita em couché 150, 4x0."
@@ -38,6 +42,7 @@ frases:
         cores: { frente: 4, verso: 0 }
         acabamentos: []
       faltando: []
+      preco: "507.51"    # 38 folhas; 15.96 + 341.444 = 357.404; x 1.42
 
   - id: 3
     texto: "Boa tarde, quero 5 cartazes em couchê."

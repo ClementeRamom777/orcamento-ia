@@ -2,7 +2,7 @@
 
 Uso: python -m avaliacao.rodar [--modelo NOME] [--tabela caminho] [--frases caminho] [--saida pasta]
 
-Mede `extraido`, `status` e `faltando` pelas regras do topo do frases.yaml.
+Mede `extraido`, `status`, `faltando` e `preco` pelas regras do topo do frases.yaml.
 Grava um JSON por execucao em avaliacao/resultados/ e imprime o resumo.
 """
 
@@ -11,6 +11,7 @@ import json
 import sys
 import time
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Callable
 
@@ -18,6 +19,7 @@ import yaml
 
 from ia.cliente import ClienteLLM, ErroLLM, criar_cliente
 from ia.extracao import extrair
+from nucleo.calculo import ErroCalculo, calcular
 from nucleo.lacunas import classificar
 from nucleo.modelos import Especificacao
 from nucleo.tabela import CAMINHO_PADRAO, ErroTabela, Tabela, carregar_tabela
@@ -55,7 +57,25 @@ def carregar_frases(caminho: Path | str = CAMINHO_FRASES) -> list[dict]:
                 f"{caminho}: frase {f['id']} com campo(s) desconhecido(s) em extraido: "
                 f"{sorted(desconhecidos)}"
             )
+        if "preco" in f["esperado"]:
+            _preco_esperado(f["esperado"]["preco"], caminho, f["id"])
     return frases
+
+
+def _preco_esperado(texto, caminho, id_frase) -> Decimal:
+    # Texto, nunca numero do YAML: 1128.19 sem aspas viraria float.
+    if not isinstance(texto, str):
+        raise ErroFrases(
+            f"{caminho}: frase {id_frase}: preco precisa ser texto entre aspas "
+            f"(ex.: \"1128.19\"), recebido {texto!r}"
+        )
+    try:
+        valor = Decimal(texto.strip())
+    except InvalidOperation:
+        valor = None
+    if valor is None or not valor.is_finite():
+        raise ErroFrases(f"{caminho}: frase {id_frase}: preco {texto!r} nao e numero")
+    return valor
 
 
 # ---------------------------------------------------------------- comparacao
@@ -76,10 +96,15 @@ def _pares(faltando: list[dict]) -> list[list[str]]:
     return [list(p) for p in sorted({(f["campo"], f["tipo"]) for f in faltando})]
 
 
-def comparar(esperado: dict, obtido: dict | None, lacunas: dict | None = None) -> dict:
+def comparar(
+    esperado: dict,
+    obtido: dict | None,
+    lacunas: dict | None = None,
+    preco: Decimal | None = None,
+) -> dict:
     """Regras do topo do frases.yaml: campos listados em extraido com o valor exato,
-    status igual e faltando como conjunto de pares (campo, tipo).
-    O que o esperado nao traz fica como "nao avaliado"."""
+    status igual, faltando como conjunto de pares (campo, tipo) e preco total igual,
+    comparado como Decimal. O que o esperado nao traz fica como "nao avaliado"."""
     campos = {}
     for campo, valor_esperado in (esperado.get("extraido") or {}).items():
         valor_obtido = None if obtido is None else obtido[campo]
@@ -108,17 +133,41 @@ def comparar(esperado: dict, obtido: dict | None, lacunas: dict | None = None) -
             "acertou": obtido_pares == esperado_pares,
         }
 
+    comp_preco = NAO_AVALIADO
+    if "preco" in esperado:
+        esperado_preco = Decimal(esperado["preco"].strip())
+        comp_preco = {
+            "esperado": format(esperado_preco, "f"),
+            "obtido": None if preco is None else format(preco, "f"),
+            "acertou": preco is not None and preco == esperado_preco,
+        }
+
     avaliados = [c["acertou"] for c in campos.values()]
-    avaliados += [x["acertou"] for x in (status, faltando) if x != NAO_AVALIADO]
+    avaliados += [
+        x["acertou"] for x in (status, faltando, comp_preco) if x != NAO_AVALIADO
+    ]
     return {
         "campos": campos,
         "status": status,
         "faltando": faltando,
+        "preco": comp_preco,
         "acertou_tudo": all(avaliados),
     }
 
 
 # ---------------------------------------------------------------- execucao
+
+
+def _orcamento_json(orcamento) -> dict:
+    """Valores do orcamento como texto (Decimal nao vira float) e a memoria impressa."""
+    return {
+        "custos": {k: format(v, "f") for k, v in orcamento.custos.model_dump().items()},
+        "custo_total": format(orcamento.custo_total, "f"),
+        "preco": format(orcamento.preco, "f"),
+        "preco_unitario": format(orcamento.preco_unitario, "f"),
+        "minimo_aplicado": orcamento.minimo_aplicado,
+        "memoria": orcamento.memoria_texto(),
+    }
 
 
 def avaliar(
@@ -133,14 +182,28 @@ def avaliar(
         if i > 0:
             dormir(PAUSA_S)
         registro = {"id": frase["id"], "texto": frase["texto"]}
+        preco_obtido = None
         try:
             r = extrair(frase["texto"], tabela, cliente)
         except ErroLLM as erro:
             registro.update(
-                erro=str(erro), resposta_bruta=None, descartes=[], extraido=None, lacunas=None
+                erro=str(erro),
+                resposta_bruta=None,
+                descartes=[],
+                extraido=None,
+                lacunas=None,
+                orcamento=None,
+                erro_calculo=None,
             )
         else:
             lacunas = classificar(r.especificacao, r.descartes, tabela)
+            # Orcamento so quando a frase chega a orcado e o esperado traz preco.
+            orcamento, erro_calculo = None, None
+            if lacunas.status == "orcado" and "preco" in frase["esperado"]:
+                try:
+                    orcamento = calcular(r.especificacao, tabela)
+                except ErroCalculo as erro:
+                    erro_calculo = str(erro)
             registro.update(
                 erro=None,
                 resposta_bruta=r.resposta_bruta,
@@ -148,9 +211,12 @@ def avaliar(
                 descartes=[d.model_dump(mode="json") for d in r.descartes],
                 extraido=resumir(r.especificacao),
                 lacunas=lacunas.model_dump(mode="json"),
+                orcamento=None if orcamento is None else _orcamento_json(orcamento),
+                erro_calculo=erro_calculo,
             )
+            preco_obtido = None if orcamento is None else orcamento.preco
         registro["comparacao"] = comparar(
-            frase["esperado"], registro["extraido"], registro["lacunas"]
+            frase["esperado"], registro["extraido"], registro["lacunas"], preco_obtido
         )
         resultados.append(registro)
 
@@ -161,6 +227,7 @@ def avaliar(
 
     status_certos, status_total = _contar("status")
     faltando_certos, faltando_total = _contar("faltando")
+    preco_certos, preco_total = _contar("preco")
     campos_total = sum(len(r["comparacao"]["campos"]) for r in resultados)
     campos_certos = sum(
         c["acertou"] for r in resultados for c in r["comparacao"]["campos"].values()
@@ -175,6 +242,8 @@ def avaliar(
             "status_certos": status_certos,
             "faltando_avaliados": faltando_total,
             "faltando_certos": faltando_certos,
+            "preco_avaliados": preco_total,
+            "preco_certos": preco_certos,
             "frases_com_erro": sum(r["erro"] is not None for r in resultados),
         },
         "frases": resultados,
@@ -189,10 +258,12 @@ def _imprimir(relatorio: dict) -> None:
         print(f"\n[{marca}] frase {r['id']}: {r['texto'][:70]}")
         if r["erro"]:
             print(f"    erro: {r['erro']}")
+        if r.get("erro_calculo"):
+            print(f"    erro no calculo: {r['erro_calculo']}")
         for campo, c in comp["campos"].items():
             sinal = "ok" if c["acertou"] else "XX"
             print(f"    {sinal} {campo}: esperado {c['esperado']!r}, obtido {c['obtido']!r}")
-        for chave in ("status", "faltando"):
+        for chave in ("status", "faltando", "preco"):
             c = comp[chave]
             if c == NAO_AVALIADO:
                 print(f"    -- {chave}: {NAO_AVALIADO}")
@@ -213,6 +284,7 @@ def _imprimir(relatorio: dict) -> None:
         f"extraido {p['campos_certos']}/{p['campos_avaliados']} campos; "
         f"status {p['status_certos']}/{p['status_avaliados']}; "
         f"faltando {p['faltando_certos']}/{p['faltando_avaliados']}; "
+        f"preco {p['preco_certos']}/{p['preco_avaliados']}; "
         f"{p['frases_com_erro']} frase(s) com erro."
     )
 
