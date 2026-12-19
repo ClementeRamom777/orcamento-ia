@@ -9,6 +9,7 @@ from nucleo.lacunas import TipoLacuna as T
 from nucleo.lacunas import CABECALHO, classificar
 from nucleo.modelos import Descarte, Especificacao, MotivoDescarte
 from nucleo.tabela import CAMINHO_PADRAO, _CarregadorDecimal, carregar_tabela
+from tests.apoio import bruto
 from tests.test_tabela import _DumperDecimal
 
 TABELA = carregar_tabela()
@@ -195,7 +196,7 @@ def test_extracao_mais_classificacao_de_ponta_a_ponta():
         "acabamentos": [{"valor": "laminacao_fosca", "origem": "laminação brilho"}],
     }
     texto = "Boa tarde, quero 5 cartazes em couchê, 8 cores, laminação brilho."
-    x = extrair(texto, TABELA, ClienteFalso([json.dumps(resposta)]))
+    x = extrair(texto, TABELA, ClienteFalso([json.dumps(bruto(resposta))]))
     r = classificar(x.especificacao, x.descartes, TABELA)
     assert _pares(r) == {
         ("papel", T.AMBIGUO),

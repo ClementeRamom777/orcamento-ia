@@ -3,7 +3,7 @@
 **Autor da especificação:** Ramom Clemente
 **Stack:** Python 3.14 · FastAPI · Pydantic · n8n · API de LLM (Gemini, Claude ou OpenAI)
 **Repositório:** `orcamento-ia`
-**Data:** dezembro de 2026 · **versão 5 da especificação**
+**Data:** dezembro de 2026 · **versão 6 da especificação**
 
 ---
 
@@ -73,6 +73,10 @@ A origem literal não basta. O modelo pode copiar "laminação brilho" do texto 
 - **Item com `termos` na tabela exige esses termos na origem.** `laminacao_fosca` tem `termos: ["fosca"]`. "Laminação brilho" não contém "fosca", então o mapeamento é recusado e o pedido vira *fora do catálogo*.
 
 A comparação ignora acento e maiúsculas.
+
+**A origem pode ter mais de um trecho.** Na continuação, o cliente diz "couchê" numa mensagem e "150" na seguinte. Por isso a origem que o modelo devolve é uma **lista de trechos literais**, e cada trecho é conferido no texto. As checagens de gramatura e de `termos` olham o conjunto dos trechos.
+
+**Um trecho não pode servir a dois campos.** Em "cartazes em couchê, 150 unidades", o "150" é a tiragem. Se o modelo usar esse mesmo "150" como gramatura do papel, os trechos dos dois campos ocupam a mesma posição no texto, e o papel é recusado. A checagem é por posição no texto, não por palavra.
 
 **Por quê:** o modelo é bom em parecer certo. O esquema separa "parece uma especificação" de "é uma especificação", e a checagem de origem separa "o cliente disse" de "o modelo achou".
 
@@ -147,15 +151,15 @@ A mesma interface permite um **cliente falso** que devolve respostas fixas — �
 
 ### 4.2 Especificação extraída
 
-Cada campo tem o valor e o trecho literal de origem.
+Cada campo tem o valor e a origem: a lista de trechos literais do texto que justificam o valor. Na especificação validada, os trechos aparecem unidos por " … " (ex.: `"couchê … 150"`), para os blocos seguintes lerem um texto só.
 
 ```json
 {
-  "produto":     { "valor": "folder_a4", "origem": "folders A4" },
-  "tiragem":     { "valor": 5000,        "origem": "5 mil" },
-  "papel":       { "valor": null,        "tipo": "couche", "origem": "couche" },
-  "cores":       { "valor": { "frente": 4, "verso": 4 }, "origem": "4x4" },
-  "acabamentos": [ { "valor": "dobra",   "origem": "com dobra" } ]
+  "produto":     { "valor": "folder_a4", "origem": ["folders A4"] },
+  "tiragem":     { "valor": 5000,        "origem": ["5 mil"] },
+  "papel":       { "valor": null,        "tipo": "couche", "origem": ["couche"] },
+  "cores":       { "valor": { "frente": 4, "verso": 4 }, "origem": ["4x4"] },
+  "acabamentos": [ { "valor": "dobra",   "origem": ["com dobra"] } ]
 }
 ```
 
@@ -274,30 +278,28 @@ preco_unit   = preco / tiragem
 | `POST` | `/orcamento` | Recebe `{ "texto": "..." }`, devolve orçamento ou pergunta |
 | `POST` | `/orcamento/continuar` | Recebe `{ "texto_acumulado": "...", "resposta": "..." }` e reprocessa |
 
-**Como a continuação funciona — sem estado no servidor:** a rota junta o texto acumulado com a resposta do cliente e roda o fluxo inteiro de novo. Quem guarda o texto acumulado entre uma mensagem e outra é quem chama a API — no caso, o n8n. A API não lembra de nada.
+**Como a continuação funciona — sem estado no servidor:** a rota junta o texto acumulado com a resposta do cliente, **uma mensagem por linha**, e roda o fluxo inteiro de novo. O prompt avisa o modelo de que as últimas linhas respondem perguntas anteriores. Quem guarda o texto acumulado entre uma mensagem e outra é quem chama a API — no caso, o n8n. A API não lembra de nada.
 
 **Por que assim:** reprocessar o texto inteiro é mais simples e mais confiável do que mesclar uma extração parcial com uma resposta solta. E servidor sem estado não perde conversa quando reinicia.
 
-**Códigos:** `200` para orçamento e também para pergunta — pergunta não é erro, é fluxo normal. `422` para entrada inválida. `502` quando o fornecedor devolve resposta que não passa no esquema depois das tentativas. `503` quando o fornecedor está fora. As mensagens de erro sempre dizem qual fornecedor falhou.
+**Códigos:** `200` para orçamento e também para pergunta — pergunta não é erro, é fluxo normal. `422` para entrada inválida. `502` quando o fornecedor devolve resposta que não passa no esquema, depois de **uma** nova tentativa. `503` quando o fornecedor está fora. As mensagens de erro sempre dizem qual fornecedor falhou.
 
 ---
 
 ## 7. O fluxo no n8n
 
 ```
-Webhook (recebe o texto)
+Webhook  POST /orcamento  (recebe { texto } ou { texto_acumulado, resposta })
    ↓
-HTTP Request → POST /orcamento
-   ↓
-IF status == "incompleto"
-   ↓ sim                                ↓ não
-Guarda o texto_acumulado           Formata o orçamento
-e devolve a pergunta               e responde
-   ↓
-(próxima mensagem do cliente)
-   ↓
-HTTP Request → POST /orcamento/continuar
+IF  o corpo tem texto_acumulado?
+   ↓ não                               ↓ sim
+HTTP Request                       HTTP Request
+POST /orcamento                    POST /orcamento/continuar
+   ↓                                   ↓
+Respond to Webhook  →  { status, mensagem, texto_acumulado }
 ```
+
+**Nesta versão, nem a API nem o n8n guardam a conversa.** Quem chama o webhook recebe o `texto_acumulado` junto com a pergunta e o devolve na mensagem seguinte. Guardar a conversa no n8n, por cliente, só faz sentido quando houver um canal de verdade (WhatsApp, Telegram), e fica como próximo passo.
 
 O n8n é a camada de orquestração e entrega — não contém regra de negócio. A regra está na API.
 

@@ -11,6 +11,7 @@ from ia.cliente import (
     CAMINHO_ENV,
     ErroConfiguracao,
     ErroFornecedor,
+    ErroIndisponivel,
     ErroLimite,
     ErroRespostaMalformada,
     ErroTimeout,
@@ -112,7 +113,7 @@ class ClienteGemini:
                         f"seguidas com o modelo {self.modelo}; tente mais tarde",
                     ) from erro
                 if codigo == 503:
-                    raise ErroFornecedor(
+                    raise ErroIndisponivel(
                         self.fornecedor,
                         f"servico indisponivel (HTTP 503) em {TENTATIVAS_MAX} tentativas "
                         f"seguidas com o modelo {self.modelo}; tente mais tarde",
@@ -121,7 +122,7 @@ class ClienteGemini:
                     self.fornecedor, f"HTTP {codigo} com o modelo {self.modelo}: {erro.message}"
                 ) from erro
             except erros_sdk.APIConnectionError as erro:
-                raise ErroFornecedor(
+                raise ErroIndisponivel(
                     self.fornecedor, f"falha de conexao: {erro.message}"
                 ) from erro
             except erros_sdk.APIResponseValidationError as erro:

@@ -22,6 +22,7 @@ class ErroLLM(Exception):
 
     def __init__(self, fornecedor: str, mensagem: str):
         self.fornecedor = fornecedor
+        self.mensagem = mensagem  # sem o prefixo do fornecedor
         super().__init__(f"[{fornecedor}] {mensagem}")
 
 
@@ -43,6 +44,10 @@ class ErroRespostaMalformada(ErroLLM):
 
 class ErroFornecedor(ErroLLM):
     """Qualquer outro erro devolvido pelo fornecedor ou pela conexao."""
+
+
+class ErroIndisponivel(ErroFornecedor):
+    """Fornecedor fora: HTTP 503 em todas as tentativas, ou falha de conexao."""
 
 
 # ---------------------------------------------------------------- interface

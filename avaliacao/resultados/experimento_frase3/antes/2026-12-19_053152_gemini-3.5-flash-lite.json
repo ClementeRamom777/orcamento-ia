@@ -1,0 +1,336 @@
+{
+  "data": "2026-12-19T05:31:52",
+  "fornecedor": "gemini",
+  "modelo": "gemini-3.5-flash-lite",
+  "versao_tabela": "2026.11",
+  "placar": {
+    "frases": 3,
+    "frases_todas_certas": 0,
+    "campos_avaliados": 6,
+    "campos_certos": 3,
+    "status_avaliados": 3,
+    "status_certos": 3,
+    "faltando_avaliados": 3,
+    "faltando_certos": 0,
+    "preco_avaliados": 0,
+    "preco_certos": 0,
+    "frases_com_erro": 0
+  },
+  "frases": [
+    {
+      "id": "3.1",
+      "texto": "Boa tarde, quero 5 cartazes em couchê.",
+      "erro": null,
+      "resposta_bruta": "{\n  \"produto\": {\n    \"valor\": \"cartaz_a3\",\n    \"origem\": [\n      \"cartazes\"\n    ]\n  },\n  \"tiragem\": {\n    \"valor\": null,\n    \"origem\": []\n  },\n  \"papel\": {\n    \"valor\": null,\n    \"tipo\": \"couche\",\n    \"origem\": [\n      \"couchê\"\n    ]\n  },\n  \"cores\": {\n    \"valor\": null,\n    \"origem\": []\n  },\n  \"acabamentos\": []\n}",
+      "especificacao": {
+        "produto": {
+          "valor": "cartaz_a3",
+          "origem": "cartazes"
+        },
+        "tiragem": {
+          "valor": null,
+          "origem": null
+        },
+        "papel": {
+          "valor": null,
+          "tipo": "couche",
+          "origem": "couchê"
+        },
+        "cores": {
+          "valor": null,
+          "origem": null
+        },
+        "acabamentos": []
+      },
+      "descartes": [],
+      "extraido": {
+        "produto": "cartaz_a3",
+        "tiragem": null,
+        "papel": null,
+        "cores": null,
+        "acabamentos": []
+      },
+      "lacunas": {
+        "status": "incompleto",
+        "faltando": [
+          {
+            "campo": "tiragem",
+            "tipo": "ausente",
+            "origem": null
+          },
+          {
+            "campo": "papel",
+            "tipo": "ambiguo",
+            "origem": "couchê"
+          },
+          {
+            "campo": "cores",
+            "tipo": "ausente",
+            "origem": null
+          }
+        ],
+        "pergunta": "Para fazer o orçamento, preciso saber:\nQuantas unidades?\nEntendi 'couchê'. Qual: Couché 150g ou Couché 250g?\nQuantas cores? Por exemplo: 4x0 (colorido só na frente), 4x4 (frente e verso) ou 1x0 (preto e branco)."
+      },
+      "orcamento": null,
+      "erro_calculo": null,
+      "comparacao": {
+        "campos": {
+          "produto": {
+            "esperado": "cartaz_a3",
+            "obtido": "cartaz_a3",
+            "acertou": true
+          },
+          "tiragem": {
+            "esperado": 5,
+            "obtido": null,
+            "acertou": false
+          }
+        },
+        "status": {
+          "esperado": "incompleto",
+          "obtido": "incompleto",
+          "acertou": true
+        },
+        "faltando": {
+          "esperado": [
+            [
+              "cores",
+              "ausente"
+            ],
+            [
+              "papel",
+              "ambiguo"
+            ]
+          ],
+          "obtido": [
+            [
+              "cores",
+              "ausente"
+            ],
+            [
+              "papel",
+              "ambiguo"
+            ],
+            [
+              "tiragem",
+              "ausente"
+            ]
+          ],
+          "acertou": false
+        },
+        "preco": "nao avaliado",
+        "acertou_tudo": false
+      }
+    },
+    {
+      "id": "3.2",
+      "texto": "Boa tarde, quero 5 cartazes em couchê.",
+      "erro": null,
+      "resposta_bruta": "{\n  \"produto\": {\n    \"valor\": \"cartaz_a3\",\n    \"origem\": [\n      \"cartazes\"\n    ]\n  },\n  \"tiragem\": {\n    \"valor\": null,\n    \"origem\": []\n  },\n  \"papel\": {\n    \"valor\": null,\n    \"tipo\": \"couche\",\n    \"origem\": [\n      \"couchê\"\n    ]\n  },\n  \"cores\": {\n    \"valor\": null,\n    \"origem\": []\n  },\n  \"acabamentos\": []\n}",
+      "especificacao": {
+        "produto": {
+          "valor": "cartaz_a3",
+          "origem": "cartazes"
+        },
+        "tiragem": {
+          "valor": null,
+          "origem": null
+        },
+        "papel": {
+          "valor": null,
+          "tipo": "couche",
+          "origem": "couchê"
+        },
+        "cores": {
+          "valor": null,
+          "origem": null
+        },
+        "acabamentos": []
+      },
+      "descartes": [],
+      "extraido": {
+        "produto": "cartaz_a3",
+        "tiragem": null,
+        "papel": null,
+        "cores": null,
+        "acabamentos": []
+      },
+      "lacunas": {
+        "status": "incompleto",
+        "faltando": [
+          {
+            "campo": "tiragem",
+            "tipo": "ausente",
+            "origem": null
+          },
+          {
+            "campo": "papel",
+            "tipo": "ambiguo",
+            "origem": "couchê"
+          },
+          {
+            "campo": "cores",
+            "tipo": "ausente",
+            "origem": null
+          }
+        ],
+        "pergunta": "Para fazer o orçamento, preciso saber:\nQuantas unidades?\nEntendi 'couchê'. Qual: Couché 150g ou Couché 250g?\nQuantas cores? Por exemplo: 4x0 (colorido só na frente), 4x4 (frente e verso) ou 1x0 (preto e branco)."
+      },
+      "orcamento": null,
+      "erro_calculo": null,
+      "comparacao": {
+        "campos": {
+          "produto": {
+            "esperado": "cartaz_a3",
+            "obtido": "cartaz_a3",
+            "acertou": true
+          },
+          "tiragem": {
+            "esperado": 5,
+            "obtido": null,
+            "acertou": false
+          }
+        },
+        "status": {
+          "esperado": "incompleto",
+          "obtido": "incompleto",
+          "acertou": true
+        },
+        "faltando": {
+          "esperado": [
+            [
+              "cores",
+              "ausente"
+            ],
+            [
+              "papel",
+              "ambiguo"
+            ]
+          ],
+          "obtido": [
+            [
+              "cores",
+              "ausente"
+            ],
+            [
+              "papel",
+              "ambiguo"
+            ],
+            [
+              "tiragem",
+              "ausente"
+            ]
+          ],
+          "acertou": false
+        },
+        "preco": "nao avaliado",
+        "acertou_tudo": false
+      }
+    },
+    {
+      "id": "3.3",
+      "texto": "Boa tarde, quero 5 cartazes em couchê.",
+      "erro": null,
+      "resposta_bruta": "{\n  \"produto\": {\n    \"valor\": \"cartaz_a3\",\n    \"origem\": [\n      \"cartazes\"\n    ]\n  },\n  \"tiragem\": {\n    \"valor\": null,\n    \"origem\": []\n  },\n  \"papel\": {\n    \"valor\": null,\n    \"tipo\": \"couche\",\n    \"origem\": [\n      \"couchê\"\n    ]\n  },\n  \"cores\": {\n    \"valor\": null,\n    \"origem\": []\n  },\n  \"acabamentos\": []\n}",
+      "especificacao": {
+        "produto": {
+          "valor": "cartaz_a3",
+          "origem": "cartazes"
+        },
+        "tiragem": {
+          "valor": null,
+          "origem": null
+        },
+        "papel": {
+          "valor": null,
+          "tipo": "couche",
+          "origem": "couchê"
+        },
+        "cores": {
+          "valor": null,
+          "origem": null
+        },
+        "acabamentos": []
+      },
+      "descartes": [],
+      "extraido": {
+        "produto": "cartaz_a3",
+        "tiragem": null,
+        "papel": null,
+        "cores": null,
+        "acabamentos": []
+      },
+      "lacunas": {
+        "status": "incompleto",
+        "faltando": [
+          {
+            "campo": "tiragem",
+            "tipo": "ausente",
+            "origem": null
+          },
+          {
+            "campo": "papel",
+            "tipo": "ambiguo",
+            "origem": "couchê"
+          },
+          {
+            "campo": "cores",
+            "tipo": "ausente",
+            "origem": null
+          }
+        ],
+        "pergunta": "Para fazer o orçamento, preciso saber:\nQuantas unidades?\nEntendi 'couchê'. Qual: Couché 150g ou Couché 250g?\nQuantas cores? Por exemplo: 4x0 (colorido só na frente), 4x4 (frente e verso) ou 1x0 (preto e branco)."
+      },
+      "orcamento": null,
+      "erro_calculo": null,
+      "comparacao": {
+        "campos": {
+          "produto": {
+            "esperado": "cartaz_a3",
+            "obtido": "cartaz_a3",
+            "acertou": true
+          },
+          "tiragem": {
+            "esperado": 5,
+            "obtido": null,
+            "acertou": false
+          }
+        },
+        "status": {
+          "esperado": "incompleto",
+          "obtido": "incompleto",
+          "acertou": true
+        },
+        "faltando": {
+          "esperado": [
+            [
+              "cores",
+              "ausente"
+            ],
+            [
+              "papel",
+              "ambiguo"
+            ]
+          ],
+          "obtido": [
+            [
+              "cores",
+              "ausente"
+            ],
+            [
+              "papel",
+              "ambiguo"
+            ],
+            [
+              "tiragem",
+              "ausente"
+            ]
+          ],
+          "acertou": false
+        },
+        "preco": "nao avaliado",
+        "acertou_tudo": false
+      }
+    }
+  ]
+}

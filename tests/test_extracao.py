@@ -14,24 +14,17 @@ from ia.extracao import (
 from ia.fornecedores import ClienteFalso
 from nucleo.modelos import MotivoDescarte as M
 from nucleo.tabela import carregar_tabela
+from tests.apoio import bruto, resposta_json
 
 TABELA = carregar_tabela()
 
 
 def _vazio():
-    return {
-        "produto": {"valor": None, "origem": None},
-        "tiragem": {"valor": None, "origem": None},
-        "papel": {"valor": None, "tipo": None, "origem": None},
-        "cores": {"valor": None, "origem": None},
-        "acabamentos": [],
-    }
+    return bruto({})
 
 
 def _extrair(texto, **campos):
-    resposta = _vazio()
-    resposta.update(campos)
-    cliente = ClienteFalso([json.dumps(resposta)], modelo="modelo-falso")
+    cliente = ClienteFalso([resposta_json(**campos)], modelo="modelo-falso")
     return extrair(texto, TABELA, cliente), cliente
 
 
@@ -288,7 +281,7 @@ def test_termos_em_papel_e_produto_tambem_valem(tmp_path):
     resposta = _vazio()
     resposta["produto"] = {"valor": "cartaz_a3", "origem": "cartazes"}
     resposta["papel"] = {"valor": "offset_90", "tipo": "offset", "origem": "papel 90"}
-    r = extrair("50 cartazes em papel 90", tabela, ClienteFalso([json.dumps(resposta)]))
+    r = extrair("50 cartazes em papel 90", tabela, ClienteFalso([json.dumps(bruto(resposta))]))
 
     assert r.especificacao.produto.valor is None
     assert r.especificacao.produto.origem == "cartazes"
@@ -314,7 +307,8 @@ def test_termos_em_papel_e_produto_tambem_valem(tmp_path):
     ids=["nao-json", "faltando-campos", "tiragem-texto", "tiragem-bool", "campo-extra"],
 )
 def test_resposta_fora_do_esquema_vira_erro(resposta):
-    cliente = ClienteFalso([resposta], modelo="modelo-falso")
+    # Duas respostas: a primeira malformada ganha uma nova tentativa.
+    cliente = ClienteFalso([resposta, resposta], modelo="modelo-falso")
     with pytest.raises(ErroRespostaMalformada) as info:
         extrair("x", TABELA, cliente)
     assert "[falso]" in str(info.value)
@@ -353,3 +347,187 @@ def test_prompt_retira_delimitadores_de_dentro_do_pedido():
 def test_esquema_exige_todos_os_campos():
     esquema = esquema_resposta()
     assert set(esquema["required"]) == {"produto", "tiragem", "papel", "cores", "acabamentos"}
+
+
+# ---------------------------------------------------------------- v6: origem em varios trechos
+
+
+def test_origem_em_dois_trechos_de_mensagens_diferentes():
+    texto = "Boa tarde, quero 5 cartazes em couchê.\n150"
+    r, _ = _extrair(
+        texto,
+        produto={"valor": "cartaz_a3", "origem": ["cartazes"]},
+        tiragem={"valor": 5, "origem": ["5 cartazes"]},
+        papel={"valor": "couche_150", "tipo": "couche", "origem": ["couchê", "150"]},
+    )
+    p = r.especificacao.papel
+    assert (p.valor, p.tipo, p.origem) == ("couche_150", "couche", "couchê … 150")
+    assert r.descartes == []
+
+
+def test_um_trecho_fora_do_texto_derruba_o_campo_inteiro():
+    r, _ = _extrair(
+        "cartazes em couchê",
+        papel={"valor": "couche_150", "tipo": "couche", "origem": ["couchê", "150"]},
+    )
+    assert (r.especificacao.papel.valor, r.especificacao.papel.origem) == (None, None)
+    assert _motivos(r) == [("papel", M.ORIGEM_FORA_DO_TEXTO)]
+    assert r.descartes[0].origem == "couchê … 150"
+
+
+@pytest.mark.parametrize("origem", [[], [""], ["  "]])
+def test_lista_de_origem_vazia_com_valor_e_origem_ausente(origem):
+    r, _ = _extrair("500 folders", tiragem={"valor": 500, "origem": origem})
+    assert _motivos(r) == [("tiragem", M.ORIGEM_AUSENTE)]
+
+
+def test_termos_podem_estar_em_trechos_diferentes():
+    r, _ = _extrair(
+        "folder com laminação\nfosca",
+        acabamentos=[{"valor": "laminacao_fosca", "origem": ["laminação", "fosca"]}],
+    )
+    assert [a.valor for a in r.especificacao.acabamentos] == ["laminacao_fosca"]
+    assert r.descartes == []
+
+
+# ---------------------------------------------------------------- v6: um trecho nao serve a dois campos
+
+
+@pytest.mark.parametrize("origem_tiragem", [["150 unidades"], ["150"]])
+def test_150_da_tiragem_nao_vira_gramatura(origem_tiragem):
+    r, _ = _extrair(
+        "cartazes em couchê, 150 unidades",
+        produto={"valor": "cartaz_a3", "origem": ["cartazes"]},
+        tiragem={"valor": 150, "origem": origem_tiragem},
+        papel={"valor": "couche_150", "tipo": "couche", "origem": ["couchê", "150"]},
+    )
+    assert r.especificacao.tiragem.valor == 150
+    p = r.especificacao.papel
+    assert (p.valor, p.tipo, p.origem) == (None, "couche", "couchê")
+    assert _motivos(r) == [("papel", M.TRECHO_COMPARTILHADO)]
+    assert r.descartes[0].valor_modelo == "couche_150"
+    assert r.descartes[0].origem == "couchê … 150"
+
+
+def test_trecho_compartilhado_dentro_de_trecho_maior():
+    # "couchê, 150" do papel cobre o "150" da tiragem: mesma posicao, mesmo com trechos diferentes.
+    r, _ = _extrair(
+        "cartazes em couchê, 150 unidades",
+        tiragem={"valor": 150, "origem": ["150 unidades"]},
+        papel={"valor": "couche_150", "tipo": "couche", "origem": ["couchê, 150"]},
+    )
+    assert r.especificacao.papel.valor is None
+    assert _motivos(r) == [("papel", M.TRECHO_COMPARTILHADO)]
+    # O unico trecho era compartilhado: nada sobra, o papel fica sem origem.
+    p = r.especificacao.papel
+    assert (p.tipo, p.origem) == (None, None)
+
+
+def test_mesmo_numero_em_posicoes_diferentes_e_permitido():
+    r, _ = _extrair(
+        "cartazes em couchê 150, 150 unidades",
+        tiragem={"valor": 150, "origem": ["150 unidades"]},
+        papel={"valor": "couche_150", "tipo": "couche", "origem": ["couchê 150"]},
+    )
+    assert r.especificacao.papel.valor == "couche_150"
+    assert r.descartes == []
+
+
+def test_numero_repetido_na_tiragem_nao_bloqueia_o_papel():
+    # "150" aparece duas vezes: a tiragem pode ser uma, o papel a outra.
+    r, _ = _extrair(
+        "couchê 150, 150 unidades",
+        tiragem={"valor": 150, "origem": ["150"]},
+        papel={"valor": "couche_150", "tipo": "couche", "origem": ["couchê", "150"]},
+    )
+    assert r.especificacao.papel.valor == "couche_150"
+
+
+def test_tiragem_descartada_nao_reserva_posicao():
+    r, _ = _extrair(
+        "cartazes em couchê 150",
+        tiragem={"valor": 150, "origem": ["150 unidades"]},  # nao esta no texto
+        papel={"valor": "couche_150", "tipo": "couche", "origem": ["couchê 150"]},
+    )
+    assert r.especificacao.papel.valor == "couche_150"
+    assert _motivos(r) == [("tiragem", M.ORIGEM_FORA_DO_TEXTO)]
+
+
+def test_papel_ambiguo_que_usa_o_trecho_da_tiragem_perde_o_trecho():
+    r, _ = _extrair(
+        "cartazes couchê 150 unidades",
+        tiragem={"valor": 150, "origem": ["150 unidades"]},
+        papel={"valor": None, "tipo": "couche", "origem": ["couchê", "150"]},
+    )
+    p = r.especificacao.papel
+    assert (p.valor, p.tipo, p.origem) == (None, "couche", "couchê")
+    assert _motivos(r) == [("papel", M.TRECHO_COMPARTILHADO)]
+
+
+# ---------------------------------------------------------------- v6: nova tentativa
+
+
+def test_resposta_malformada_ganha_uma_nova_tentativa():
+    boa = resposta_json(produto={"valor": "folder_a4", "origem": "folders"})
+    cliente = ClienteFalso(["nao e json", boa])
+    r = extrair("50 folders", TABELA, cliente)
+    assert r.tentativas == 2
+    assert r.especificacao.produto.valor == "folder_a4"
+    assert len(cliente.chamadas) == 2
+    assert cliente.chamadas[0] == cliente.chamadas[1]
+
+
+def test_erro_malformada_do_cliente_tambem_ganha_nova_tentativa():
+    from ia.cliente import ErroRespostaMalformada as Malformada
+
+    boa = resposta_json()
+    cliente = ClienteFalso([Malformada("falso", "resposta sem texto"), boa])
+    assert extrair("x", TABELA, cliente).tentativas == 2
+
+
+def test_duas_malformadas_sobem_o_erro_dizendo_as_tentativas():
+    cliente = ClienteFalso(["nao e json", "{}"], modelo="m")
+    with pytest.raises(ErroRespostaMalformada) as info:
+        extrair("x", TABELA, cliente)
+    assert str(info.value).startswith("[falso] resposta do modelo m fora do esquema")
+    assert "(depois de 2 tentativas)" in str(info.value)
+    assert len(cliente.chamadas) == 2
+
+
+def test_resposta_boa_de_primeira_usa_uma_tentativa():
+    r, cliente = _extrair("x")
+    assert r.tentativas == 1
+    assert len(cliente.chamadas) == 1
+
+
+def test_outros_erros_nao_ganham_nova_tentativa():
+    from ia.cliente import ErroLimite
+
+    cliente = ClienteFalso([ErroLimite("falso", "simulado"), resposta_json()])
+    with pytest.raises(ErroLimite):
+        extrair("x", TABELA, cliente)
+    assert len(cliente.chamadas) == 1
+
+
+# ---------------------------------------------------------------- v6: prompt e esquema
+
+
+def test_prompt_explica_trechos_e_varias_mensagens():
+    prompt = montar_prompt("pedido", TABELA)
+    assert "a lista de trechos do pedido" in prompt
+    assert "inclusive os que nao estao na lista" in prompt
+
+
+def test_prompt_nao_menciona_a_regra_de_trecho_compartilhado():
+    # A regra e validacao do codigo, por posicao; o modelo so relata os trechos.
+    prompt = montar_prompt("pedido", TABELA)
+    for trecho in ("dois campos", "mesmo numero", "150 unidades", "compartilh"):
+        assert trecho not in prompt
+    assert "uma por linha" in prompt
+
+
+def test_esquema_pede_origem_como_lista():
+    esquema = esquema_resposta()
+    papel = esquema["$defs"]["CampoPapelBruto"]["properties"]["origem"]
+    assert papel["type"] == "array"
+    assert papel["items"] == {"type": "string"}

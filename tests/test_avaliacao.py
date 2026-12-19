@@ -15,20 +15,13 @@ from avaliacao.rodar import (
 from ia.fornecedores import ClienteFalso
 from ia.cliente import ErroLimite
 from nucleo.tabela import CAMINHO_PADRAO, carregar_tabela
+from tests.apoio import resposta_json
 
 TABELA = carregar_tabela()
 
 
 def _resposta(**campos):
-    base = {
-        "produto": {"valor": None, "origem": None},
-        "tiragem": {"valor": None, "origem": None},
-        "papel": {"valor": None, "tipo": None, "origem": None},
-        "cores": {"valor": None, "origem": None},
-        "acabamentos": [],
-    }
-    base.update(campos)
-    return json.dumps(base)
+    return resposta_json(**campos)
 
 
 # ---------------------------------------------------------------- frases
