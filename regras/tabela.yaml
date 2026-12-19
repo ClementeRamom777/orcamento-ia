@@ -1,0 +1,34 @@
+versao: "2026.11"
+
+produtos:
+  folder_a4:     { nome: "Folder A4",        pecas_por_folha: 2 }
+  cartao_visita: { nome: "Cartao de visita", pecas_por_folha: 24 }
+  cartaz_a3:     { nome: "Cartaz A3",        pecas_por_folha: 1 }
+
+papeis:
+  couche_150: { nome: "Couche 150g", tipo: "couche", gramatura: 150, preco_folha: 0.42 }
+  couche_250: { nome: "Couche 250g", tipo: "couche", gramatura: 250, preco_folha: 0.68 }
+  offset_90:  { nome: "Offset 90g",  tipo: "offset", gramatura: 90,  preco_folha: 0.28 }
+
+impressao:
+  cores_max_por_lado: 4
+  custo_acerto_por_cor: 85.00
+  custo_por_folha: 0.038
+
+acabamentos:
+  corte_refile:         { nome: "Corte e refile",       maquina: "Guilhotina",          preco_folha: 0.020, custo_fixo: 25.00 }
+  dobra:                { nome: "Dobra",                maquina: "Dobradeira",          preco_folha: 0.045, custo_fixo: 35.00 }
+  laminacao_fosca:      { nome: "Laminacao fosca",      maquina: "Laminadora",          preco_folha: 0.380, custo_fixo: 50.00 }
+  verniz_uv_localizado: { nome: "Verniz UV localizado", maquina: "Envernizadora UV",    preco_folha: 0.150, custo_fixo: 90.00 }
+  hot_stamping:         { nome: "Hot stamping",         maquina: "Hot stamping",        preco_folha: 0.220, custo_fixo: 120.00 }
+  furo:                 { nome: "Furo",                 maquina: "Furadeira",           preco_folha: 0.010, custo_fixo: 20.00 }
+
+comercial:
+  margem_pct: 42.0
+  custo_minimo_pedido: 180.00
+
+obrigatorios: ["produto", "tiragem", "papel", "cores"]
+
+llm:
+  fornecedor: "gemini"       # gemini | claude | openai | falso
+  modelo: "CONFERIR"         # nome atual do modelo na documentacao do fornecedor
