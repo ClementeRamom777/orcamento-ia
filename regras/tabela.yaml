@@ -31,4 +31,4 @@ obrigatorios: ["produto", "tiragem", "papel", "cores"]
 
 llm:
   fornecedor: "gemini"       # gemini | claude | openai | falso
-  modelo: "CONFERIR"         # nome atual do modelo na documentacao do fornecedor
+  modelo: "gemini-3.5-flash-lite"  # nome atual do modelo na documentacao do fornecedor

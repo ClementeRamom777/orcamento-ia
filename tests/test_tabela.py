@@ -95,7 +95,7 @@ def test_tabela_real_carrega():
     assert t.impressao.cores_max_por_lado == 4
     assert t.obrigatorios == ["produto", "tiragem", "papel", "cores"]
     assert t.llm.fornecedor == "gemini"
-    assert t.llm.modelo == "CONFERIR"
+    assert t.llm.modelo == "gemini-3.5-flash-lite"
 
 
 def test_preco_vira_decimal_exato_a_partir_do_texto():
