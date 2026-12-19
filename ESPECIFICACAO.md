@@ -3,7 +3,7 @@
 **Autor da especificação:** Ramom Clemente
 **Stack:** Python 3.14 · FastAPI · Pydantic · n8n · API de LLM (Gemini, Claude ou OpenAI)
 **Repositório:** `orcamento-ia`
-**Data:** dezembro de 2026 · **versão 3 da especificação**
+**Data:** dezembro de 2026 · **versão 4 da especificação**
 
 ---
 
@@ -39,7 +39,7 @@ Esta versão é específica de gráfica: os campos (papel, cores, tiragem) e as 
 
 ### O que o sistema não faz (fronteira explícita)
 
-- Não modela produção gráfica de verdade. O cálculo é simplificado de propósito: o foco é a arquitetura de IA, não a engenharia de custo.
+- Não modela a produção em detalhe: sem imposição, sem aproveitamento de folha, sem tempo de máquina. O cálculo é simplificado de propósito: o foco é a arquitetura de IA, não a engenharia de custo. A escolha entre offset e digital só entra no Bloco 7, e só pelo custo.
 - Não trata prazo nem urgência nesta versão.
 - Não deixa o LLM fazer conta. Nenhuma.
 - Não negocia, não desconta, não decide margem.
@@ -171,9 +171,9 @@ produtos:
   cartaz_a3:     { nome: "Cartaz A3",        pecas_por_folha: 1 }
 
 papeis:
-  couche_150: { nome: "Couche 150g", familia: "couche", preco_folha: 0.42 }
-  couche_250: { nome: "Couche 250g", familia: "couche", preco_folha: 0.68 }
-  offset_90:  { nome: "Offset 90g",  familia: "offset", preco_folha: 0.28 }
+  couche_150: { nome: "Couche 150g", tipo: "couche", gramatura: 150, preco_folha: 0.42 }
+  couche_250: { nome: "Couche 250g", tipo: "couche", gramatura: 250, preco_folha: 0.68 }
+  offset_90:  { nome: "Offset 90g",  tipo: "offset", gramatura: 90,  preco_folha: 0.28 }
 
 impressao:
   cores_max_por_lado: 4
@@ -181,9 +181,12 @@ impressao:
   custo_por_folha: 0.038
 
 acabamentos:
-  dobra:           { nome: "Dobra",           preco_folha: 0.045, custo_fixo: 35.00 }
-  laminacao_fosca: { nome: "Laminacao fosca", preco_folha: 0.380, custo_fixo: 50.00 }
-  corte_refile:    { nome: "Corte e refile",  preco_folha: 0.020, custo_fixo: 25.00 }
+  corte_refile:         { nome: "Corte e refile",       maquina: "Guilhotina",          preco_folha: 0.020, custo_fixo: 25.00 }
+  dobra:                { nome: "Dobra",                maquina: "Dobradeira",          preco_folha: 0.045, custo_fixo: 35.00 }
+  laminacao_fosca:      { nome: "Laminacao fosca",      maquina: "Laminadora",          preco_folha: 0.380, custo_fixo: 50.00 }
+  verniz_uv_localizado: { nome: "Verniz UV localizado", maquina: "Envernizadora UV",    preco_folha: 0.150, custo_fixo: 90.00 }
+  hot_stamping:         { nome: "Hot stamping",         maquina: "Hot stamping",        preco_folha: 0.220, custo_fixo: 120.00 }
+  furo:                 { nome: "Furo",                 maquina: "Furadeira",           preco_folha: 0.010, custo_fixo: 20.00 }
 
 comercial:
   margem_pct: 42.0
@@ -196,7 +199,11 @@ llm:
   modelo: "CONFERIR"         # nome atual do modelo na documentacao do fornecedor
 ```
 
-> O campo `familia` existe para a pergunta de ambiguidade: quando o cliente diz "couché", o sistema sabe quais papéis oferecer.
+> **`tipo` e `gramatura` usam o vocabulário da gráfica.** Quando o cliente diz "couché", o sistema procura os papéis do tipo `couche` e pergunta a gramatura usando o campo `gramatura`, que é número. Ele nunca tira o número de dentro do texto `"Couche 150g"`: número é número, nunca texto formatado.
+>
+> **Complementos** (verniz, hot stamping, furo) entram como acabamentos: são só linhas a mais na tabela, sem mudar código. O campo `maquina` aparece na memória de cálculo.
+>
+> **Todos os preços são fictícios.**
 
 ---
 
@@ -308,7 +315,7 @@ orcamento-ia/
 
 ### Bloco 1 — Fundação e tabela
 
-`nucleo/tabela.py`. Carrega o YAML, valida estrutura e tipos, recusa combinação que produziria silêncio: produto sem peças por folha, papel sem família, campo em `obrigatorios` que não existe no esquema, fornecedor desconhecido.
+`nucleo/tabela.py`. Carrega o YAML, valida estrutura e tipos, recusa combinação que produziria silêncio: produto sem peças por folha, papel sem tipo ou sem gramatura, gramatura que não é inteiro positivo, acabamento sem máquina, chave duplicada no YAML, campo em `obrigatorios` que não existe no esquema, fornecedor desconhecido.
 
 *Aceite:* `python -m nucleo.tabela` imprime a tabela carregada; apagar uma chave produz erro nomeando a chave e o arquivo, com código de saída 2.
 
@@ -341,6 +348,36 @@ orcamento-ia/
 `api/main.py` e `n8n/fluxo.json`. As quatro rotas, validação na fronteira, códigos corretos, `/docs` automático, e o fluxo completo no n8n.
 
 *Aceite:* pelo n8n, um texto completo devolve orçamento; um texto com "couché" devolve a pergunta; a resposta "150" volta pela rota de continuação e completa o orçamento. Os três caminhos funcionando ponta a ponta.
+
+### Bloco 7 — Offset ou digital (depois dos seis primeiros funcionando)
+
+A impressão deixa de ter custo único e passa a depender da máquina. O código calcula o orçamento nas duas, escolhe a mais barata e mostra as duas na memória de cálculo, com o motivo da escolha.
+
+```yaml
+maquinas:
+  offset_sx74:
+    modelo: "Heidelberg Speedmaster SX 74"
+    tecnologia: "offset"
+    formato_max_mm: [530, 740]
+    cores_max_por_lado: 4
+    custo_acerto_por_cor: 85.00     # chapa e acerto: caro, e por cor
+    custo_por_folha: 0.038          # folha rodando: barata
+  digital_indigo_100k:
+    modelo: "HP Indigo 100K"
+    tecnologia: "digital"
+    formato_max_mm: [530, 750]
+    cores_max_por_lado: 4
+    custo_acerto_por_cor: 0.00      # sem chapa, sem acerto
+    custo_por_folha: 0.350          # folha rodando: bem mais cara
+```
+
+**Por que essas duas:** as duas são B2, com folha máxima praticamente igual (530 × 740 mm na SX 74, 530 × 750 mm na Indigo 100K, segundo as fichas técnicas dos fabricantes). Assim as peças por folha continuam por produto, e o bloco compara só o custo, sem abrir a frente de aproveitamento de folha.
+
+**Os modelos e formatos são reais; os custos são fictícios.** O README diz isso.
+
+*Aceite:* uma tiragem baixa sai mais barata na digital, uma tiragem alta sai mais barata na offset, e o ponto de virada calculado pelo programa bate com a conta feita à mão na calculadora. A memória mostra as duas máquinas e o motivo da escolha.
+
+**Fora deste bloco:** compatibilidade de gramatura e espessura por máquina, velocidade, tempo de máquina e aproveitamento de folha.
 
 ---
 
