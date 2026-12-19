@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 
 import yaml
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -143,6 +144,22 @@ Dinheiro = Annotated[Decimal, BeforeValidator(_para_decimal), Field(ge=0)]
 Texto = Annotated[str, Field(min_length=1)]
 
 
+def _termo_com_conteudo(valor: str) -> str:
+    if not valor.strip():
+        raise ValueError("termo so com espacos")
+    return valor
+
+
+# Palavras que precisam aparecer na origem para o item ser escolhido (secao 4.4).
+Termos = (
+    Annotated[
+        list[Annotated[Texto, AfterValidator(_termo_com_conteudo)]],
+        Field(min_length=1),
+    ]
+    | None
+)
+
+
 class _Base(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
 
@@ -150,6 +167,7 @@ class _Base(BaseModel):
 class Produto(_Base):
     nome: Texto
     pecas_por_folha: Annotated[int, Field(ge=1)]
+    termos: Termos = None
 
 
 class Papel(_Base):
@@ -158,6 +176,7 @@ class Papel(_Base):
     # strict=True no _Base faz o campo int recusar bool, texto e numero com ponto.
     gramatura: Annotated[int, Field(ge=1)]
     preco_folha: Dinheiro
+    termos: Termos = None
 
 
 class Impressao(_Base):
@@ -171,6 +190,7 @@ class Acabamento(_Base):
     maquina: Texto
     preco_folha: Dinheiro
     custo_fixo: Dinheiro
+    termos: Termos = None
 
 
 class Comercial(_Base):
@@ -272,8 +292,9 @@ def _imprimir(tabela: Tabela) -> None:
     print(f"  custo por folha: R$ {i.custo_por_folha}")
     print("\nAcabamentos:")
     for chave, a in tabela.acabamentos.items():
+        termos = f"; termos: {', '.join(a.termos)}" if a.termos else ""
         print(
-            f"  {chave}: {a.nome} [maquina {a.maquina}] "
+            f"  {chave}: {a.nome} [maquina {a.maquina}{termos}] "
             f"R$ {a.preco_folha}/folha + R$ {a.custo_fixo} fixo"
         )
     c = tabela.comercial

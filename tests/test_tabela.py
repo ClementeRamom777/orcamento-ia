@@ -487,3 +487,40 @@ def test_python_m_sai_com_codigo_dois(dados, gravar):
     assert resultado.returncode == 2
     assert "'produtos.folder_a4.pecas_por_folha'" in resultado.stderr
     assert str(arquivo) in resultado.stderr
+
+
+# ---------------------------------------------------------------- termos
+
+
+def test_termos_da_tabela_real():
+    t = carregar_tabela()
+    assert t.acabamentos["laminacao_fosca"].termos == ["fosca"]
+    assert t.acabamentos["dobra"].termos is None
+    assert t.papeis["couche_150"].termos is None
+    assert t.produtos["folder_a4"].termos is None
+
+
+@pytest.mark.parametrize(
+    "secao, item",
+    [("produtos", "folder_a4"), ("papeis", "couche_150"), ("acabamentos", "dobra")],
+)
+def test_termos_aceito_em_produto_papel_e_acabamento(dados, gravar, secao, item):
+    dados[secao][item]["termos"] = ["a", "b"]
+    t = carregar_tabela(gravar(dados))
+    assert getattr(t, secao)[item].termos == ["a", "b"]
+
+
+@pytest.mark.parametrize(
+    "valor",
+    [[], [""], ["   "], "fosca", [1], ["fosca", None], True],
+    ids=["lista-vazia", "texto-vazio", "so-espacos", "texto-solto", "numero", "nulo", "booleano"],
+)
+def test_termos_invalido_e_recusado(dados, gravar, valor):
+    dados["acabamentos"]["laminacao_fosca"]["termos"] = valor
+    assert "'acabamentos.laminacao_fosca.termos" in _erro(gravar(dados))
+
+
+def test_main_mostra_termos(capsys):
+    main([])
+    saida = capsys.readouterr().out
+    assert "laminacao_fosca: Laminacao fosca [maquina Laminadora; termos: fosca]" in saida

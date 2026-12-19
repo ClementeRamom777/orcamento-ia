@@ -18,7 +18,7 @@ impressao:
 acabamentos:
   corte_refile:         { nome: "Corte e refile",       maquina: "Guilhotina",          preco_folha: 0.020, custo_fixo: 25.00 }
   dobra:                { nome: "Dobra",                maquina: "Dobradeira",          preco_folha: 0.045, custo_fixo: 35.00 }
-  laminacao_fosca:      { nome: "Laminacao fosca",      maquina: "Laminadora",          preco_folha: 0.380, custo_fixo: 50.00 }
+  laminacao_fosca:      { nome: "Laminacao fosca",      maquina: "Laminadora",          preco_folha: 0.380, custo_fixo: 50.00, termos: ["fosca"] }
   verniz_uv_localizado: { nome: "Verniz UV localizado", maquina: "Envernizadora UV",    preco_folha: 0.150, custo_fixo: 90.00 }
   hot_stamping:         { nome: "Hot stamping",         maquina: "Hot stamping",        preco_folha: 0.220, custo_fixo: 120.00 }
   furo:                 { nome: "Furo",                 maquina: "Furadeira",           preco_folha: 0.010, custo_fixo: 20.00 }
@@ -31,4 +31,4 @@ obrigatorios: ["produto", "tiragem", "papel", "cores"]
 
 llm:
   fornecedor: "gemini"       # gemini | claude | openai | falso
-  modelo: "gemini-3.5-flash-lite"  # nome atual do modelo na documentacao do fornecedor
+  modelo: "gemini-3.5-flash-lite"   # cota gratuita: 15 por minuto, 500 por dia (dez/2026)
