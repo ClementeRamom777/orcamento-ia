@@ -1,0 +1,187 @@
+{
+  "name": "OrcamentoIA",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "orcamento",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -448,
+        -16
+      ],
+      "id": "5cf26fdc-a9c3-48e0-8855-1266d2d58a43",
+      "name": "Webhook",
+      "webhookId": "c6c4ffba-d982-477d-a739-2257fcbad17a"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "34640660-2df3-4b89-9aae-601879441831",
+              "leftValue": "={{ $json.body.texto_acumulado }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -224,
+        -16
+      ],
+      "id": "12b5c651-bb36-4ac8-ac71-b6143bf1917a",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/orcamento",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "texto",
+              "value": "={{ $json.body.texto }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        0,
+        80
+      ],
+      "id": "a7af7a39-1f53-4f5a-ba10-d48bffe1b27e",
+      "name": "Pedido novo"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/orcamento/continuar",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "texto_acumulado",
+              "value": "={{ $json.body.texto_acumulado }}"
+            },
+            {
+              "name": "resposta",
+              "value": "={{ $json.body.resposta }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        0,
+        -112
+      ],
+      "id": "91c6e40e-a9e4-4df4-aa72-5b0f825a7907",
+      "name": "Continuação"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        176,
+        80
+      ],
+      "id": "aa468491-9bda-4298-ae41-fc8ff86d55f8",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Continuação",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Pedido novo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedido novo": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Continuação": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "1f60ffa6-9fa3-4479-b814-7dc052e79f51",
+  "meta": {
+    "instanceId": "37f282193b785409e1cbcecb036c2ee04a1dd20e3f86224d4002e22baafc38a3"
+  },
+  "nodeGroups": [],
+  "id": "mZkXBfQZDCIzyPiJ",
+  "tags": []
+}
