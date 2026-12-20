@@ -1,0 +1,449 @@
+{
+  "data": "2026-12-20T20:00:21",
+  "fornecedor": "gemini",
+  "modelo": "gemini-3.5-flash-lite",
+  "versao_tabela": "2026.11",
+  "placar": {
+    "frases": 4,
+    "frases_fora_do_placar": 1,
+    "frases_todas_certas": 3,
+    "campos_avaliados": 9,
+    "campos_certos": 9,
+    "status_avaliados": 4,
+    "status_certos": 4,
+    "faltando_avaliados": 4,
+    "faltando_certos": 3,
+    "preco_avaliados": 0,
+    "preco_certos": 0,
+    "frases_com_erro": 0
+  },
+  "frases": [
+    {
+      "id": 1,
+      "texto": "Olá bom dia, queria encomendar 50 livros, com as capas 1 x 1 e miolos 4 x 4.",
+      "avaliar": true,
+      "erro": null,
+      "resposta_bruta": "{\n  \"produto\": {\n    \"valor\": null,\n    \"origem\": [\n      \"50 livros\"\n    ]\n  },\n  \"tiragem\": {\n    \"valor\": 50,\n    \"origem\": [\n      \"50 livros\"\n    ]\n  },\n  \"papel\": {\n    \"valor\": null,\n    \"tipo\": null,\n    \"origem\": []\n  },\n  \"cores\": {\n    \"valor\": null,\n    \"origem\": [\n      \"capas 1 x 1 e miolos 4 x 4\"\n    ]\n  },\n  \"acabamentos\": []\n}",
+      "especificacao": {
+        "produto": {
+          "valor": null,
+          "origem": "50 livros"
+        },
+        "tiragem": {
+          "valor": 50,
+          "origem": "50 livros"
+        },
+        "papel": {
+          "valor": null,
+          "tipo": null,
+          "origem": null
+        },
+        "cores": {
+          "valor": null,
+          "origem": "capas 1 x 1 e miolos 4 x 4"
+        },
+        "acabamentos": []
+      },
+      "descartes": [],
+      "extraido": {
+        "produto": null,
+        "tiragem": 50,
+        "papel": null,
+        "cores": null,
+        "acabamentos": []
+      },
+      "lacunas": {
+        "status": "incompleto",
+        "faltando": [
+          {
+            "campo": "produto",
+            "tipo": "fora_do_catalogo",
+            "origem": "50 livros"
+          }
+        ],
+        "pergunta": "Não trabalhamos com '50 livros'. Fazemos Folder A4, Cartão de visita e Cartaz A3."
+      },
+      "orcamento": null,
+      "erro_calculo": null,
+      "comparacao": {
+        "campos": {},
+        "status": {
+          "esperado": "incompleto",
+          "obtido": "incompleto",
+          "acertou": true
+        },
+        "faltando": {
+          "esperado": [
+            [
+              "produto",
+              "fora_do_catalogo"
+            ]
+          ],
+          "obtido": [
+            [
+              "produto",
+              "fora_do_catalogo"
+            ]
+          ],
+          "acertou": true
+        },
+        "preco": "nao avaliado",
+        "acertou_tudo": true
+      }
+    },
+    {
+      "id": 2,
+      "texto": "Olá, boa tarde, espero que esteja bem, queria encomendar 50 folders com couché 200 e Cores 6 x 6.",
+      "avaliar": true,
+      "erro": null,
+      "resposta_bruta": "{\n  \"produto\": {\n    \"valor\": \"folder_a4\",\n    \"origem\": [\n      \"folders\"\n    ]\n  },\n  \"tiragem\": {\n    \"valor\": 50,\n    \"origem\": [\n      \"50 folders\"\n    ]\n  },\n  \"papel\": {\n    \"valor\": null,\n    \"tipo\": \"couche\",\n    \"origem\": [\n      \"couché 200\"\n    ]\n  },\n  \"cores\": {\n    \"valor\": null,\n    \"origem\": [\n      \"Cores 6 x 6.\"\n    ]\n  },\n  \"acabamentos\": []\n}",
+      "especificacao": {
+        "produto": {
+          "valor": "folder_a4",
+          "origem": "folders"
+        },
+        "tiragem": {
+          "valor": 50,
+          "origem": "50 folders"
+        },
+        "papel": {
+          "valor": null,
+          "tipo": "couche",
+          "origem": "couché 200"
+        },
+        "cores": {
+          "valor": null,
+          "origem": "Cores 6 x 6."
+        },
+        "acabamentos": []
+      },
+      "descartes": [],
+      "extraido": {
+        "produto": "folder_a4",
+        "tiragem": 50,
+        "papel": null,
+        "cores": null,
+        "acabamentos": []
+      },
+      "lacunas": {
+        "status": "incompleto",
+        "faltando": [
+          {
+            "campo": "papel",
+            "tipo": "ambiguo",
+            "origem": "couché 200"
+          },
+          {
+            "campo": "cores",
+            "tipo": "ambiguo",
+            "origem": "Cores 6 x 6."
+          }
+        ],
+        "pergunta": "Para fazer o orçamento, preciso saber:\nEntendi 'couché 200'. Qual: Couché 150g ou Couché 250g?\nEntendi 'Cores 6 x 6.'. Colorido só na frente (4x0) ou frente e verso (4x4)?"
+      },
+      "orcamento": null,
+      "erro_calculo": null,
+      "comparacao": {
+        "campos": {
+          "produto": {
+            "esperado": "folder_a4",
+            "obtido": "folder_a4",
+            "acertou": true
+          },
+          "tiragem": {
+            "esperado": 50,
+            "obtido": 50,
+            "acertou": true
+          }
+        },
+        "status": {
+          "esperado": "incompleto",
+          "obtido": "incompleto",
+          "acertou": true
+        },
+        "faltando": {
+          "esperado": [
+            [
+              "cores",
+              "fora_do_catalogo"
+            ],
+            [
+              "papel",
+              "ambiguo"
+            ]
+          ],
+          "obtido": [
+            [
+              "cores",
+              "ambiguo"
+            ],
+            [
+              "papel",
+              "ambiguo"
+            ]
+          ],
+          "acertou": false
+        },
+        "preco": "nao avaliado",
+        "acertou_tudo": false
+      }
+    },
+    {
+      "id": 3,
+      "texto": "Bom dia, queria encomendar duzentos folders, couché 150.",
+      "avaliar": true,
+      "erro": null,
+      "resposta_bruta": "{\n  \"produto\": {\n    \"valor\": \"folder_a4\",\n    \"origem\": [\n      \"duzentos folders\"\n    ]\n  },\n  \"tiragem\": {\n    \"valor\": 200,\n    \"origem\": [\n      \"duzentos\"\n    ]\n  },\n  \"papel\": {\n    \"valor\": \"couche_150\",\n    \"tipo\": \"couche\",\n    \"origem\": [\n      \"couché 150\"\n    ]\n  },\n  \"cores\": {\n    \"valor\": null,\n    \"origem\": []\n  },\n  \"acabamentos\": []\n}",
+      "especificacao": {
+        "produto": {
+          "valor": "folder_a4",
+          "origem": "duzentos folders"
+        },
+        "tiragem": {
+          "valor": 200,
+          "origem": "duzentos"
+        },
+        "papel": {
+          "valor": "couche_150",
+          "tipo": "couche",
+          "origem": "couché 150"
+        },
+        "cores": {
+          "valor": null,
+          "origem": null
+        },
+        "acabamentos": []
+      },
+      "descartes": [],
+      "extraido": {
+        "produto": "folder_a4",
+        "tiragem": 200,
+        "papel": "couche_150",
+        "cores": null,
+        "acabamentos": []
+      },
+      "lacunas": {
+        "status": "incompleto",
+        "faltando": [
+          {
+            "campo": "cores",
+            "tipo": "ausente",
+            "origem": null
+          }
+        ],
+        "pergunta": "Quantas cores? Por exemplo: 4x0 (colorido só na frente), 4x4 (frente e verso) ou 1x0 (preto e branco)."
+      },
+      "orcamento": null,
+      "erro_calculo": null,
+      "comparacao": {
+        "campos": {
+          "produto": {
+            "esperado": "folder_a4",
+            "obtido": "folder_a4",
+            "acertou": true
+          },
+          "tiragem": {
+            "esperado": 200,
+            "obtido": 200,
+            "acertou": true
+          },
+          "papel": {
+            "esperado": "couche_150",
+            "obtido": "couche_150",
+            "acertou": true
+          }
+        },
+        "status": {
+          "esperado": "incompleto",
+          "obtido": "incompleto",
+          "acertou": true
+        },
+        "faltando": {
+          "esperado": [
+            [
+              "cores",
+              "ausente"
+            ]
+          ],
+          "obtido": [
+            [
+              "cores",
+              "ausente"
+            ]
+          ],
+          "acertou": true
+        },
+        "preco": "nao avaliado",
+        "acertou_tudo": true
+      }
+    },
+    {
+      "id": 4,
+      "texto": "Boa tarde, por gentileza quero 500 flyers, couché fosco 90, e 50 cartões de visita offset 90.",
+      "avaliar": false,
+      "motivo": "dois produtos no mesmo pedido; o sistema orca um produto por pedido",
+      "erro": null,
+      "resposta_bruta": "{\n  \"produto\": {\n    \"valor\": null,\n    \"origem\": [\n      \"500 flyers\",\n      \"50 cartões de visita\"\n    ]\n  },\n  \"tiragem\": {\n    \"valor\": null,\n    \"origem\": [\n      \"500 flyers\",\n      \"50 cartões de visita\"\n    ]\n  },\n  \"papel\": {\n    \"valor\": null,\n    \"tipo\": \"couche\",\n    \"origem\": [\n      \"couché fosco 90\"\n    ]\n  },\n  \"cores\": {\n    \"valor\": null,\n    \"origem\": []\n  },\n  \"acabamentos\": [\n    {\n      \"valor\": \"laminacao_fosca\",\n      \"origem\": [\n        \"fosco\"\n      ]\n    }\n  ]\n}",
+      "especificacao": {
+        "produto": {
+          "valor": null,
+          "origem": "500 flyers … 50 cartões de visita"
+        },
+        "tiragem": {
+          "valor": null,
+          "origem": "500 flyers … 50 cartões de visita"
+        },
+        "papel": {
+          "valor": null,
+          "tipo": "couche",
+          "origem": "couché fosco 90"
+        },
+        "cores": {
+          "valor": null,
+          "origem": null
+        },
+        "acabamentos": [
+          {
+            "valor": null,
+            "origem": "fosco"
+          }
+        ]
+      },
+      "descartes": [
+        {
+          "campo": "acabamentos",
+          "motivo": "termos_fora_da_origem",
+          "valor_modelo": "laminacao_fosca",
+          "origem": "fosco",
+          "indice": 0
+        }
+      ],
+      "extraido": {
+        "produto": null,
+        "tiragem": null,
+        "papel": null,
+        "cores": null,
+        "acabamentos": []
+      },
+      "lacunas": {
+        "status": "incompleto",
+        "faltando": [
+          {
+            "campo": "produto",
+            "tipo": "fora_do_catalogo",
+            "origem": "500 flyers … 50 cartões de visita"
+          }
+        ],
+        "pergunta": "Não trabalhamos com '500 flyers … 50 cartões de visita'. Fazemos Folder A4, Cartão de visita e Cartaz A3."
+      },
+      "orcamento": null,
+      "erro_calculo": null,
+      "comparacao": null
+    },
+    {
+      "id": 5,
+      "texto": "Olá, tudo beleza? Por gentileza vou querer um pedido com 1.500 cartões de visita, o acabamento será em hot stamping, e a gramatura será em couché fosco 150.",
+      "avaliar": true,
+      "erro": null,
+      "resposta_bruta": "{\n  \"produto\": {\n    \"valor\": \"cartao_visita\",\n    \"origem\": [\n      \"1.500 cartões de visita\"\n    ]\n  },\n  \"tiragem\": {\n    \"valor\": 1500,\n    \"origem\": [\n      \"1.500 cartões de visita\"\n    ]\n  },\n  \"papel\": {\n    \"valor\": \"couche_150\",\n    \"tipo\": \"couche\",\n    \"origem\": [\n      \"couché fosco 150\"\n    ]\n  },\n  \"cores\": {\n    \"valor\": null,\n    \"origem\": []\n  },\n  \"acabamentos\": [\n    {\n      \"valor\": \"hot_stamping\",\n      \"origem\": [\n        \"hot stamping\"\n      ]\n    }\n  ]\n}",
+      "especificacao": {
+        "produto": {
+          "valor": "cartao_visita",
+          "origem": "1.500 cartões de visita"
+        },
+        "tiragem": {
+          "valor": 1500,
+          "origem": "1.500 cartões de visita"
+        },
+        "papel": {
+          "valor": "couche_150",
+          "tipo": "couche",
+          "origem": "couché fosco 150"
+        },
+        "cores": {
+          "valor": null,
+          "origem": null
+        },
+        "acabamentos": [
+          {
+            "valor": "hot_stamping",
+            "origem": "hot stamping"
+          }
+        ]
+      },
+      "descartes": [],
+      "extraido": {
+        "produto": "cartao_visita",
+        "tiragem": 1500,
+        "papel": "couche_150",
+        "cores": null,
+        "acabamentos": [
+          "hot_stamping"
+        ]
+      },
+      "lacunas": {
+        "status": "incompleto",
+        "faltando": [
+          {
+            "campo": "cores",
+            "tipo": "ausente",
+            "origem": null
+          }
+        ],
+        "pergunta": "Quantas cores? Por exemplo: 4x0 (colorido só na frente), 4x4 (frente e verso) ou 1x0 (preto e branco)."
+      },
+      "orcamento": null,
+      "erro_calculo": null,
+      "comparacao": {
+        "campos": {
+          "produto": {
+            "esperado": "cartao_visita",
+            "obtido": "cartao_visita",
+            "acertou": true
+          },
+          "tiragem": {
+            "esperado": 1500,
+            "obtido": 1500,
+            "acertou": true
+          },
+          "papel": {
+            "esperado": "couche_150",
+            "obtido": "couche_150",
+            "acertou": true
+          },
+          "acabamentos": {
+            "esperado": [
+              "hot_stamping"
+            ],
+            "obtido": [
+              "hot_stamping"
+            ],
+            "acertou": true
+          }
+        },
+        "status": {
+          "esperado": "incompleto",
+          "obtido": "incompleto",
+          "acertou": true
+        },
+        "faltando": {
+          "esperado": [
+            [
+              "cores",
+              "ausente"
+            ]
+          ],
+          "obtido": [
+            [
+              "cores",
+              "ausente"
+            ]
+          ],
+          "acertou": true
+        },
+        "preco": "nao avaliado",
+        "acertou_tudo": true
+      }
+    }
+  ]
+}

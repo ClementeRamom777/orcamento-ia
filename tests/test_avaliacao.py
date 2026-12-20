@@ -42,12 +42,137 @@ def test_frases_com_campo_desconhecido_sao_recusadas(tmp_path):
         carregar_frases(arquivo)
 
 
-@pytest.mark.parametrize("conteudo", ["", "frases: []\n", "frases:\n  - id: 1\n"])
+@pytest.mark.parametrize(
+    "conteudo",
+    ["", "frases: []\n", "frases:\n  - id: 1\n", "frases:\n  - id: 1\n    texto: x\n"],
+)
 def test_frases_fora_do_formato(tmp_path, conteudo):
     arquivo = tmp_path / "f.yaml"
     arquivo.write_text(conteudo, encoding="utf-8")
     with pytest.raises(ErroFrases):
         carregar_frases(arquivo)
+
+
+# ---------------------------------------------------------------- frases fora do placar
+
+
+def test_frases_de_prova_carregam_com_a_4_fora_do_placar():
+    from avaliacao.rodar import PASTA
+
+    frases = carregar_frases(PASTA / "frases_prova.yaml")
+    assert [f["id"] for f in frases] == [1, 2, 3, 4, 5]
+    fora = [f for f in frases if f.get("avaliar") is False]
+    assert [f["id"] for f in fora] == [4]
+    assert "um produto por pedido" in fora[0]["motivo"]
+
+
+def test_frase_fora_do_placar_carrega_sem_esperado(tmp_path):
+    arquivo = tmp_path / "f.yaml"
+    arquivo.write_text(
+        "frases:\n  - id: 4\n    texto: x\n    avaliar: false\n    motivo: dois produtos\n",
+        encoding="utf-8",
+    )
+    assert carregar_frases(arquivo)[0]["motivo"] == "dois produtos"
+
+
+@pytest.mark.parametrize(
+    "extra, trecho",
+    [
+        ("    avaliar: false\n", "precisa de um motivo"),
+        ("    avaliar: false\n    motivo: '  '\n", "precisa de um motivo"),
+        ("    avaliar: false\n    motivo: 3\n", "precisa de um motivo"),
+        ("    avaliar: nao\n    motivo: m\n", "true ou false"),
+        ("    avaliar: 0\n    motivo: m\n", "true ou false"),
+        ("    avaliar: false\n    motivo: m\n    esperado: {status: orcado}\n", "nao leva esperado"),
+        ("    motivo: m\n    esperado: {}\n", "motivo so vale com avaliar: false"),
+        ("    avaliar: true\n    motivo: m\n    esperado: {}\n", "motivo so vale com avaliar: false"),
+    ],
+    ids=[
+        "sem-motivo", "motivo-vazio", "motivo-numero", "avaliar-texto", "avaliar-zero",
+        "fora-com-esperado", "motivo-sem-avaliar", "motivo-com-avaliar-true",
+    ],
+)
+def test_avaliar_e_motivo_invalidos_sao_recusados(tmp_path, extra, trecho):
+    arquivo = tmp_path / "f.yaml"
+    arquivo.write_text(f"frases:\n  - id: 4\n    texto: x\n{extra}", encoding="utf-8")
+    with pytest.raises(ErroFrases, match=trecho) as info:
+        carregar_frases(arquivo)
+    assert "frase 4" in str(info.value)
+
+
+def test_avaliar_true_explicito_conta_no_placar(tmp_path):
+    arquivo = tmp_path / "f.yaml"
+    arquivo.write_text(
+        "frases:\n  - id: 1\n    texto: x\n    avaliar: true\n    esperado: {}\n", encoding="utf-8"
+    )
+    frases = carregar_frases(arquivo)
+    relatorio = avaliar(frases, TABELA, ClienteFalso([_resposta()]), dormir=lambda s: None)
+    assert relatorio["placar"]["frases"] == 1
+    assert relatorio["placar"]["frases_fora_do_placar"] == 0
+
+
+_FORA = {"id": 4, "texto": "500 folders e 50 cartoes", "avaliar": False, "motivo": "dois produtos"}
+
+
+def test_frase_fora_do_placar_roda_e_aparece_no_relatorio_sem_contar():
+    frases = [
+        {"id": 1, "texto": "500 folders", "esperado": {"extraido": {"produto": "folder_a4"}}},
+        _FORA,
+    ]
+    cliente = ClienteFalso(
+        [
+            _resposta(produto={"valor": "folder_a4", "origem": "folders"}),
+            _resposta(produto={"valor": "folder_a4", "origem": "folders"}),
+        ]
+    )
+    pausas = []
+    relatorio = avaliar(frases, TABELA, cliente, dormir=pausas.append)
+
+    assert len(cliente.chamadas) == 2  # a frase fora do placar tambem e rodada
+    assert pausas == [PAUSA_S]
+    fora = relatorio["frases"][1]
+    assert fora["avaliar"] is False
+    assert fora["motivo"] == "dois produtos"
+    assert fora["comparacao"] is None
+    assert fora["extraido"]["produto"] == "folder_a4"
+    assert fora["lacunas"]["status"] == "incompleto"
+    assert relatorio["frases"][0]["avaliar"] is True
+    assert "motivo" not in relatorio["frases"][0]
+    p = relatorio["placar"]
+    assert p["frases"] == 1
+    assert p["frases_fora_do_placar"] == 1
+    assert p["frases_todas_certas"] == 1
+    assert (p["campos_certos"], p["campos_avaliados"]) == (1, 1)
+    json.dumps(relatorio)
+
+
+def test_erro_na_frase_fora_do_placar_nao_conta_como_erro_do_placar():
+    relatorio = avaliar(
+        [_FORA], TABELA, ClienteFalso([ErroLimite("falso", "simulado")]), dormir=lambda s: None
+    )
+    assert "[falso] simulado" in relatorio["frases"][0]["erro"]
+    assert relatorio["placar"]["frases_com_erro"] == 0
+    assert relatorio["placar"]["frases"] == 0
+
+
+def test_main_imprime_a_frase_fora_do_placar(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("avaliacao.rodar.time.sleep", lambda s: None)
+    frases = tmp_path / "f.yaml"
+    frases.write_text(
+        "frases:\n"
+        "  - id: 1\n    texto: x\n    esperado: {status: orcado}\n"
+        "  - id: 4\n    texto: y\n    avaliar: false\n    motivo: dois produtos\n",
+        encoding="utf-8",
+    )
+    saida = tmp_path / "r"
+    assert main(["--tabela", str(_tabela_falso(tmp_path)), "--frases", str(frases), "--saida", str(saida)]) == 0
+    texto = capsys.readouterr().out
+    assert "[FORA ] frase 4: y" in texto
+    assert "fora do placar: dois produtos" in texto
+    assert "Placar: 0/1 frases todas certas" in texto
+    assert "1 frase(s) fora do placar." in texto
+    relatorio = json.loads(next(saida.glob("*.json")).read_text(encoding="utf-8"))
+    assert relatorio["frases"][1]["comparacao"] is None
 
 
 # ---------------------------------------------------------------- comparacao

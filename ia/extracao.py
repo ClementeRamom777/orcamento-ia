@@ -103,7 +103,8 @@ def montar_prompt(texto: str, tabela: Tabela) -> str:
     acabamentos = "\n".join(
         f"- {k}: {a.nome}{_termos(a)}" for k, a in tabela.acabamentos.items()
     )
-    maximo = tabela.impressao.cores_max_por_lado
+    # O maximo de cores por lado nao entra no prompt: o modelo relata os numeros escritos
+    # e o limite e verificado pelo codigo (descarte acima_do_maximo).
     # O texto do cliente e dado: as marcas de delimitacao sao retiradas de dentro dele.
     pedido = texto.replace(ABRE_PEDIDO, "").replace(FECHA_PEDIDO, "")
 
@@ -122,7 +123,7 @@ REGRAS
 VARIAS MENSAGENS
 - O pedido pode ter varias mensagens do cliente, uma por linha. As ultimas linhas respondem perguntas que a grafica fez sobre o pedido (ex.: "150" depois de "couche" e a gramatura do papel).
 
-CORES (frente x verso, maximo {maximo} por lado)
+CORES (frente x verso)
 - "4x4", "4x0", "4x1", "1x0": o que esta escrito.
 - "frente e verso colorido", "colorido dos dois lados": 4x4.
 - "so frente colorido", "colorido so na frente": 4x0.

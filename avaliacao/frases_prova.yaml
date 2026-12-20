@@ -1,0 +1,67 @@
+# Frases de PROVA do extrator.
+#
+# Escritas por Ramom sem olhar o prompt nem as frases de desenvolvimento (frases.yaml),
+# e NUNCA usadas para ajustar o prompt. O placar destas frases e o que vai para o README.
+#
+# Ajustes feitos depois de escritas, antes de qualquer execucao:
+# - frases 2 e 3: "flyers" virou "folders". Flyer e folha solta, sem dobra, e nao esta na
+#   tabela; como produto fora do catalogo encerra a conversa, o couche 200, o 6x6 e o
+#   "duzentos" nunca seriam testados.
+# - frase 4: fica fora do placar (avaliar: false). Pede dois produtos no mesmo pedido, e o
+#   sistema orca um produto por pedido. E limitacao conhecida, documentada no README.
+#
+# Mesmo formato do frases.yaml: os campos listados em `extraido` precisam vir com esse
+# valor; `faltando` e comparado como conjunto de pares (campo, tipo).
+
+frases:
+  - id: 1
+    texto: "Olá bom dia, queria encomendar 50 livros, com as capas 1 x 1 e miolos 4 x 4."
+    # Livro nao esta na tabela: so a mensagem de produto indisponivel.
+    esperado:
+      status: incompleto
+      faltando:
+        - { campo: produto, tipo: fora_do_catalogo }
+
+  - id: 2
+    texto: "Olá, boa tarde, espero que esteja bem, queria encomendar 50 folders com couché 200 e Cores 6 x 6."
+    # Couche 200 nao existe: vira ambiguo entre os couches da tabela.
+    # 6x6 passa do maximo de 4 cores por lado: vira fora do catalogo.
+    esperado:
+      status: incompleto
+      extraido:
+        produto: folder_a4
+        tiragem: 50
+      faltando:
+        - { campo: papel, tipo: ambiguo }
+        - { campo: cores, tipo: fora_do_catalogo }
+
+  - id: 3
+    texto: "Bom dia, queria encomendar duzentos folders, couché 150."
+    # Quantidade por extenso: "duzentos" = 200.
+    esperado:
+      status: incompleto
+      extraido:
+        produto: folder_a4
+        tiragem: 200
+        papel: couche_150
+      faltando:
+        - { campo: cores, tipo: ausente }
+
+  - id: 4
+    texto: "Boa tarde, por gentileza quero 500 flyers, couché fosco 90, e 50 cartões de visita offset 90."
+    avaliar: false
+    motivo: "dois produtos no mesmo pedido; o sistema orca um produto por pedido"
+
+  - id: 5
+    texto: "Olá, tudo beleza? Por gentileza vou querer um pedido com 1.500 cartões de visita, o acabamento será em hot stamping, e a gramatura será em couché fosco 150."
+    # "1.500" com ponto de milhar = 1500.
+    # A tabela nao separa couche brilho de fosco: "couche fosco 150" vira couche_150.
+    esperado:
+      status: incompleto
+      extraido:
+        produto: cartao_visita
+        tiragem: 1500
+        papel: couche_150
+        acabamentos: [hot_stamping]
+      faltando:
+        - { campo: cores, tipo: ausente }

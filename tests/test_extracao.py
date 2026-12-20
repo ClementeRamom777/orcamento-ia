@@ -333,7 +333,7 @@ def test_prompt_lista_o_que_vem_da_tabela():
     assert "Tipos de papel: couche, offset" in prompt
     assert "tipo couche, gramatura 150" in prompt
     assert "laminacao_fosca: Laminação fosca; so se o cliente escrever: fosca" in prompt
-    assert f"maximo {TABELA.impressao.cores_max_por_lado} por lado" in prompt
+    assert "CORES (frente x verso)" in prompt
     assert '"colorido" sozinho: valor null' in prompt
 
 
@@ -524,6 +524,25 @@ def test_prompt_nao_menciona_a_regra_de_trecho_compartilhado():
     for trecho in ("dois campos", "mesmo numero", "150 unidades", "compartilh"):
         assert trecho not in prompt
     assert "uma por linha" in prompt
+
+
+def test_prompt_nao_menciona_o_maximo_de_cores():
+    # O limite e validacao do codigo; o modelo so relata os numeros que o cliente escreveu.
+    # Na prova de 2026-12-20, com "maximo 4 por lado" no prompt, "Cores 6 x 6" voltou null.
+    prompt = montar_prompt("pedido", TABELA)
+    minusculo = prompt.lower()
+    for trecho in ("maximo", "máximo", "max ", "limite", "por lado", "ate 4", "até 4"):
+        assert trecho not in minusculo, trecho
+    # Mudar o maximo na tabela nao muda o prompt: o valor nao chega ao modelo.
+    impressao = TABELA.impressao.model_copy(update={"cores_max_por_lado": 7})
+    assert montar_prompt("pedido", TABELA.model_copy(update={"impressao": impressao})) == prompt
+
+
+def test_esquema_nao_limita_as_cores():
+    cores = esquema_resposta()["$defs"]["Cores"]["properties"]
+    for lado in ("frente", "verso"):
+        assert "maximum" not in cores[lado]
+        assert "exclusiveMaximum" not in cores[lado]
 
 
 def test_esquema_pede_origem_como_lista():

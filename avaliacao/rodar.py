@@ -3,6 +3,7 @@
 Uso: python -m avaliacao.rodar [--modelo NOME] [--tabela caminho] [--frases caminho] [--saida pasta]
 
 Mede `extraido`, `status`, `faltando` e `preco` pelas regras do topo do frases.yaml.
+Frase com `avaliar: false` (e um `motivo`) e rodada e aparece no relatorio, fora do placar.
 Grava um JSON por execucao em avaliacao/resultados/ e imprime o resumo.
 """
 
@@ -49,8 +50,12 @@ def carregar_frases(caminho: Path | str = CAMINHO_FRASES) -> list[dict]:
     if not isinstance(frases, list) or not frases:
         raise ErroFrases(f"{caminho}: esperada a chave 'frases' com uma lista nao vazia")
     for i, f in enumerate(frases):
-        if not isinstance(f, dict) or not {"id", "texto", "esperado"} <= f.keys():
-            raise ErroFrases(f"{caminho}: frase na posicao {i} precisa de id, texto e esperado")
+        if not isinstance(f, dict) or not {"id", "texto"} <= f.keys():
+            raise ErroFrases(f"{caminho}: frase na posicao {i} precisa de id e texto")
+        if not _no_placar(f, caminho):
+            continue
+        if not isinstance(f.get("esperado"), dict):
+            raise ErroFrases(f"{caminho}: frase {f['id']} precisa de esperado")
         desconhecidos = set(f["esperado"].get("extraido") or {}) - set(CAMPOS)
         if desconhecidos:
             raise ErroFrases(
@@ -60,6 +65,30 @@ def carregar_frases(caminho: Path | str = CAMINHO_FRASES) -> list[dict]:
         if "preco" in f["esperado"]:
             _preco_esperado(f["esperado"]["preco"], caminho, f["id"])
     return frases
+
+
+def _no_placar(f: dict, caminho) -> bool:
+    """`avaliar: false` tira a frase do placar e exige um `motivo` em texto.
+    A frase continua sendo rodada e aparece no relatorio."""
+    avaliar = f.get("avaliar", True)
+    if not isinstance(avaliar, bool):
+        raise ErroFrases(
+            f"{caminho}: frase {f['id']}: avaliar precisa ser true ou false, recebido {avaliar!r}"
+        )
+    motivo = f.get("motivo")
+    if avaliar:
+        if motivo is not None:
+            raise ErroFrases(f"{caminho}: frase {f['id']}: motivo so vale com avaliar: false")
+        return True
+    if not isinstance(motivo, str) or not motivo.strip():
+        raise ErroFrases(
+            f"{caminho}: frase {f['id']}: avaliar: false precisa de um motivo em texto"
+        )
+    if "esperado" in f:
+        raise ErroFrases(
+            f"{caminho}: frase {f['id']}: frase fora do placar nao leva esperado"
+        )
+    return False
 
 
 def _preco_esperado(texto, caminho, id_frase) -> Decimal:
@@ -181,7 +210,11 @@ def avaliar(
     for i, frase in enumerate(frases):
         if i > 0:
             dormir(PAUSA_S)
-        registro = {"id": frase["id"], "texto": frase["texto"]}
+        no_placar = frase.get("avaliar", True)
+        esperado = frase.get("esperado") or {}
+        registro = {"id": frase["id"], "texto": frase["texto"], "avaliar": no_placar}
+        if not no_placar:
+            registro["motivo"] = frase["motivo"]
         preco_obtido = None
         try:
             r = extrair(frase["texto"], tabela, cliente)
@@ -199,7 +232,7 @@ def avaliar(
             lacunas = classificar(r.especificacao, r.descartes, tabela)
             # Orcamento so quando a frase chega a orcado e o esperado traz preco.
             orcamento, erro_calculo = None, None
-            if lacunas.status == "orcado" and "preco" in frase["esperado"]:
+            if lacunas.status == "orcado" and "preco" in esperado:
                 try:
                     orcamento = calcular(r.especificacao, tabela)
                 except ErroCalculo as erro:
@@ -215,27 +248,33 @@ def avaliar(
                 erro_calculo=erro_calculo,
             )
             preco_obtido = None if orcamento is None else orcamento.preco
-        registro["comparacao"] = comparar(
-            frase["esperado"], registro["extraido"], registro["lacunas"], preco_obtido
+        registro["comparacao"] = (
+            comparar(esperado, registro["extraido"], registro["lacunas"], preco_obtido)
+            if no_placar
+            else None
         )
         resultados.append(registro)
 
+    # O placar conta so as frases avaliadas; as de avaliar: false ficam no relatorio.
+    placar = [r for r in resultados if r["avaliar"]]
+
     def _contar(chave):
-        avaliados = [r["comparacao"][chave] for r in resultados]
+        avaliados = [r["comparacao"][chave] for r in placar]
         avaliados = [a for a in avaliados if a != NAO_AVALIADO]
         return sum(a["acertou"] for a in avaliados), len(avaliados)
 
     status_certos, status_total = _contar("status")
     faltando_certos, faltando_total = _contar("faltando")
     preco_certos, preco_total = _contar("preco")
-    campos_total = sum(len(r["comparacao"]["campos"]) for r in resultados)
+    campos_total = sum(len(r["comparacao"]["campos"]) for r in placar)
     campos_certos = sum(
-        c["acertou"] for r in resultados for c in r["comparacao"]["campos"].values()
+        c["acertou"] for r in placar for c in r["comparacao"]["campos"].values()
     )
     return {
         "placar": {
-            "frases": len(resultados),
-            "frases_todas_certas": sum(r["comparacao"]["acertou_tudo"] for r in resultados),
+            "frases": len(placar),
+            "frases_fora_do_placar": len(resultados) - len(placar),
+            "frases_todas_certas": sum(r["comparacao"]["acertou_tudo"] for r in placar),
             "campos_avaliados": campos_total,
             "campos_certos": campos_certos,
             "status_avaliados": status_total,
@@ -244,7 +283,7 @@ def avaliar(
             "faltando_certos": faltando_certos,
             "preco_avaliados": preco_total,
             "preco_certos": preco_certos,
-            "frases_com_erro": sum(r["erro"] is not None for r in resultados),
+            "frases_com_erro": sum(r["erro"] is not None for r in placar),
         },
         "frases": resultados,
     }
@@ -254,22 +293,32 @@ def _imprimir(relatorio: dict) -> None:
     print(f"Modelo: {relatorio['modelo']}  |  tabela {relatorio['versao_tabela']}")
     for r in relatorio["frases"]:
         comp = r["comparacao"]
-        marca = "OK  " if comp["acertou_tudo"] else "FALHA"
+        if comp is None:
+            marca = "FORA "
+        else:
+            marca = "OK   " if comp["acertou_tudo"] else "FALHA"
         print(f"\n[{marca}] frase {r['id']}: {r['texto'][:70]}")
+        if comp is None:
+            print(f"    fora do placar: {r['motivo']}")
         if r["erro"]:
             print(f"    erro: {r['erro']}")
         if r.get("erro_calculo"):
             print(f"    erro no calculo: {r['erro_calculo']}")
-        for campo, c in comp["campos"].items():
-            sinal = "ok" if c["acertou"] else "XX"
-            print(f"    {sinal} {campo}: esperado {c['esperado']!r}, obtido {c['obtido']!r}")
-        for chave in ("status", "faltando", "preco"):
-            c = comp[chave]
-            if c == NAO_AVALIADO:
-                print(f"    -- {chave}: {NAO_AVALIADO}")
-                continue
-            sinal = "ok" if c["acertou"] else "XX"
-            print(f"    {sinal} {chave}: esperado {c['esperado']!r}, obtido {c['obtido']!r}")
+        if comp is None:
+            if r["extraido"] is not None:
+                print(f"    extraido: {r['extraido']!r}")
+                print(f"    status: {r['lacunas']['status']}")
+        else:
+            for campo, c in comp["campos"].items():
+                sinal = "ok" if c["acertou"] else "XX"
+                print(f"    {sinal} {campo}: esperado {c['esperado']!r}, obtido {c['obtido']!r}")
+            for chave in ("status", "faltando", "preco"):
+                c = comp[chave]
+                if c == NAO_AVALIADO:
+                    print(f"    -- {chave}: {NAO_AVALIADO}")
+                    continue
+                sinal = "ok" if c["acertou"] else "XX"
+                print(f"    {sinal} {chave}: esperado {c['esperado']!r}, obtido {c['obtido']!r}")
         for d in r["descartes"]:
             print(
                 f"    descarte: {d['campo']} {d['motivo']} "
@@ -285,7 +334,8 @@ def _imprimir(relatorio: dict) -> None:
         f"status {p['status_certos']}/{p['status_avaliados']}; "
         f"faltando {p['faltando_certos']}/{p['faltando_avaliados']}; "
         f"preco {p['preco_certos']}/{p['preco_avaliados']}; "
-        f"{p['frases_com_erro']} frase(s) com erro."
+        f"{p['frases_com_erro']} frase(s) com erro; "
+        f"{p['frases_fora_do_placar']} frase(s) fora do placar."
     )
 
 
