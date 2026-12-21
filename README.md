@@ -147,6 +147,8 @@ $r2 = Enviar @{ texto_acumulado = $r1.texto_acumulado; resposta = "150" }
 $r2.mensagem
 ```
 
+![Fluxo do OrcamentoIA no n8n](docs/fluxo_n8n.png)
+
 O fluxo tem cinco nós: **Webhook**; **If**, que olha se o corpo tem `texto_acumulado`; as duas chamadas HTTP, **Pedido novo** (para `/orcamento`) e **Continuação** (para `/orcamento/continuar`); e **Respond to Webhook**, que devolve o que a API respondeu. O n8n não tem regra de negócio: a regra está na API.
 
 O fluxo chama a API em `http://127.0.0.1:8000`. Se o n8n rodar em Docker, troque por `http://host.docker.internal:8000`: dentro do contêiner, `localhost` é o próprio contêiner.
